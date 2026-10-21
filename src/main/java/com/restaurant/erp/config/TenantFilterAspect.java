@@ -27,7 +27,7 @@ public class TenantFilterAspect {
                     session.enableFilter("tenantFilter").setParameter("branchId", branchId.longValue());
                 }
             } catch (Exception ex) {
-                log.trace("TenantFilterAspect: Could not enable filter: {}", ex.getMessage());
+                log.trace("TenantFilterAspect: Không thể kích hoạt bộ lọc chi nhánh: {}", ex.getMessage());
             }
         }
     }

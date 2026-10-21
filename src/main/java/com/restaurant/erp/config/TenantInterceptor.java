@@ -21,11 +21,14 @@ public class TenantInterceptor implements HandlerInterceptor {
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         String requestURI = request.getRequestURI();
 
-        // Exclude authorization, websockets, and swagger documentation from branch checks
+        // Exclude authorization, websockets, public endpoints, and swagger documentation from branch checks
         if (requestURI.startsWith("/api/auth") || 
             requestURI.startsWith("/api/users/login") || 
             requestURI.startsWith("/api/users/register") || 
+            requestURI.startsWith("/api/users/logout") || 
+            requestURI.startsWith("/api/users/me") || 
             requestURI.startsWith("/api/branches") || 
+            requestURI.startsWith("/api/bookings/track") || 
             requestURI.startsWith("/swagger-ui") || 
             requestURI.startsWith("/v3/api-docs") || 
             requestURI.startsWith("/ws/kds")) {
@@ -34,10 +37,14 @@ public class TenantInterceptor implements HandlerInterceptor {
 
         String branchIdHeader = request.getHeader("X-Branch-Id");
         if (branchIdHeader == null || branchIdHeader.trim().isEmpty()) {
+            if (requestURI.startsWith("/api/menu") || requestURI.startsWith("/api/bookings")) {
+                BranchContext.setCurrentBranchId(1);
+                return true;
+            }
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             response.setContentType("application/json");
             response.setCharacterEncoding("UTF-8");
-            response.getWriter().write("{\"success\":false,\"message\":\"X-Branch-Id header is required\",\"data\":null}");
+            response.getWriter().write("{\"success\":false,\"message\":\"Header X-Branch-Id là bắt buộc\",\"data\":null}");
             return false;
         }
 
@@ -52,7 +59,7 @@ public class TenantInterceptor implements HandlerInterceptor {
                     session.enableFilter("tenantFilter").setParameter("branchId", branchId.longValue());
                 }
             } catch (Exception ex) {
-                log.debug("Session filter will be attached by aspect: {}", ex.getMessage());
+                log.debug("Bộ lọc phiên làm việc sẽ được gắn bởi aspect: {}", ex.getMessage());
             }
 
             return true;
@@ -60,7 +67,7 @@ public class TenantInterceptor implements HandlerInterceptor {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             response.setContentType("application/json");
             response.setCharacterEncoding("UTF-8");
-            response.getWriter().write("{\"success\":false,\"message\":\"X-Branch-Id must be a valid integer\",\"data\":null}");
+            response.getWriter().write("{\"success\":false,\"message\":\"Header X-Branch-Id phải là một số nguyên hợp lệ\",\"data\":null}");
             return false;
         }
     }

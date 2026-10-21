@@ -35,6 +35,6 @@ public class StockController {
             @Valid @RequestBody CreateStockTransactionRequest request,
             @AuthenticationPrincipal UserDetails userDetails) {
         String email = userDetails != null ? userDetails.getUsername() : "system@restaurant.com";
-        return ResponseEntity.ok(ApiResponse.success(stockTransactionService.createImport(request, email), "Import transaction recorded successfully"));
+        return ResponseEntity.ok(ApiResponse.success(stockTransactionService.createImport(request, email), "Ghi nhận giao dịch nhập kho thành công"));
     }
 }

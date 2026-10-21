@@ -29,7 +29,7 @@ public class AuditLogAspect {
         String methodName = method.getName();
         Object[] args = joinPoint.getArgs();
 
-        log.info("[AUDIT LOG] User: {}, Action: {}, Method: {}, Arguments: {}, Result: {}",
+        log.info("[NHẬT KÝ KIỂM TOÁN] Người dùng: {}, Hành động: {}, Phương thức: {}, Tham số: {}, Kết quả: {}",
                 username, action, methodName, args, result);
     }
 }

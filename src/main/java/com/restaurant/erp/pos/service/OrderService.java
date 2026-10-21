@@ -65,7 +65,7 @@ public class OrderService {
 
     public OrderDto getOrderById(Long id) {
         Order order = orderRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại với ID: " + id));
         return mapToDto(order);
     }
 
@@ -125,7 +125,7 @@ public class OrderService {
     @Transactional
     public OrderDto createOrder(OrderDto dto) {
         Branch branch = branchRepository.findById(getActiveBranchId())
-                .orElseThrow(() -> new ResourceNotFoundException("Branch not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Chi nhánh không tồn tại"));
 
         User waiter = null;
         if (dto.getWaiterId() != null) {

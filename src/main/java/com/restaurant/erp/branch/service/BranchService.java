@@ -35,13 +35,13 @@ public class BranchService {
 
     public BranchResponse getBranchResponseById(Integer id) {
         Branch branch = branchRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Branch not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh với ID: " + id));
         return mapToResponse(branch);
     }
 
     public BranchDto getBranchById(Integer id) {
         Branch branch = branchRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Branch not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh với ID: " + id));
         return mapToDto(branch);
     }
 
@@ -137,7 +137,7 @@ public class BranchService {
     @Transactional
     public BranchResponse updateBranch(Integer id, BranchUpdateRequest request) {
         Branch branch = branchRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Branch not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh với ID: " + id));
 
         if (request.getName() != null) branch.setName(request.getName().trim());
         if (request.getAddress() != null) branch.setAddress(request.getAddress().trim());
@@ -163,7 +163,7 @@ public class BranchService {
     @Transactional
     public BranchDto updateBranch(Integer id, BranchDto dto) {
         Branch branch = branchRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Branch not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh với ID: " + id));
 
         if (dto.getName() != null) branch.setName(dto.getName());
         if (dto.getAddress() != null) branch.setAddress(dto.getAddress());
@@ -190,7 +190,7 @@ public class BranchService {
     @Transactional
     public BranchDto updateBranchImage(Integer id, String imageUrl) {
         Branch branch = branchRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Branch not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh với ID: " + id));
         branch.setImage(imageUrl);
         return mapToDto(branchRepository.save(branch));
     }
@@ -198,7 +198,7 @@ public class BranchService {
     @Transactional
     public void deleteBranch(Integer id) {
         Branch branch = branchRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Branch not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh với ID: " + id));
         branchRepository.delete(branch);
     }
 

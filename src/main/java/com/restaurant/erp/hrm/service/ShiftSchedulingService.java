@@ -31,7 +31,7 @@ public class ShiftSchedulingService {
     private Integer getActiveBranchId() {
         Integer branchId = BranchContext.getCurrentBranchId();
         if (branchId == null) {
-            throw new RuntimeException("Branch context is not set");
+            throw new RuntimeException("Ngữ cảnh chi nhánh chưa được thiết lập");
         }
         return branchId;
     }
@@ -56,9 +56,9 @@ public class ShiftSchedulingService {
     public WorkShiftResponse scheduleShift(ScheduleShiftRequest request) {
         Integer branchId = request.getBranchId() != null ? request.getBranchId() : getActiveBranchId();
         Branch branch = branchRepository.findById(branchId)
-                .orElseThrow(() -> new ResourceNotFoundException("Branch not found with id: " + branchId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh với ID: " + branchId));
         User user = userRepository.findById(request.getUserId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + request.getUserId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với ID: " + request.getUserId()));
 
         WorkShift shift = WorkShift.builder()
                 .branch(branch)

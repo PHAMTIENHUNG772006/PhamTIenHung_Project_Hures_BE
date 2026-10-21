@@ -22,7 +22,7 @@ public class CheckInService {
     public WorkShiftResponse checkInResponse(Long userId, String method) {
         LocalDate today = LocalDate.now();
         WorkShift shift = workShiftRepository.findByUserIdAndShiftDateAndStatus(userId, today, WorkShift.ShiftStatus.SCHEDULED)
-                .orElseThrow(() -> new BusinessException("No scheduled shift found for user today to check in"));
+                .orElseThrow(() -> new BusinessException("Không tìm thấy ca làm việc đã xếp lịch hôm nay của nhân viên để điểm danh vào"));
 
         shift.setActualCheckIn(ZonedDateTime.now());
         shift.setStatus(WorkShift.ShiftStatus.CHECKED_IN);
@@ -35,7 +35,7 @@ public class CheckInService {
     public WorkShiftResponse checkOutResponse(Long userId) {
         LocalDate today = LocalDate.now();
         WorkShift shift = workShiftRepository.findByUserIdAndShiftDateAndStatus(userId, today, WorkShift.ShiftStatus.CHECKED_IN)
-                .orElseThrow(() -> new BusinessException("No active checked-in shift found for user today to check out"));
+                .orElseThrow(() -> new BusinessException("Không tìm thấy ca làm việc đang hoạt động hôm nay của nhân viên để điểm danh ra"));
 
         shift.setActualCheckOut(ZonedDateTime.now());
         shift.setStatus(WorkShift.ShiftStatus.CHECKED_OUT);

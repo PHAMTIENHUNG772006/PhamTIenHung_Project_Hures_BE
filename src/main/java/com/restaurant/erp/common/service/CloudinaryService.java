@@ -43,10 +43,10 @@ public class CloudinaryService {
             ));
 
             String secureUrl = (String) uploadResult.get("secure_url");
-            log.info("Uploaded file successfully to Cloudinary: {}", secureUrl);
+            log.info("Tải tệp lên Cloudinary thành công: {}", secureUrl);
             return secureUrl;
         } catch (IOException e) {
-            log.error("Failed to upload file to Cloudinary", e);
+            log.error("Không thể tải tệp lên Cloudinary", e);
             throw new BusinessException("Lỗi khi tải ảnh lên máy chủ Cloudinary: " + e.getMessage());
         }
     }
@@ -70,7 +70,7 @@ public class CloudinaryService {
 
             return (Map<String, Object>) uploadResult;
         } catch (IOException e) {
-            log.error("Failed to upload file to Cloudinary with details", e);
+            log.error("Không thể tải tệp lên Cloudinary kèm thông tin chi tiết", e);
             throw new BusinessException("Lỗi khi tải ảnh lên Cloudinary: " + e.getMessage());
         }
     }
@@ -86,10 +86,10 @@ public class CloudinaryService {
         try {
             Map<?, ?> result = cloudinary.uploader().destroy(publicId, ObjectUtils.emptyMap());
             String resultStr = (String) result.get("result");
-            log.info("Deleted Cloudinary image {}: {}", publicId, resultStr);
+            log.info("Đã xóa ảnh Cloudinary {}: {}", publicId, resultStr);
             return "ok".equalsIgnoreCase(resultStr);
         } catch (IOException e) {
-            log.error("Failed to delete Cloudinary image: {}", publicId, e);
+            log.error("Không thể xóa ảnh Cloudinary: {}", publicId, e);
             return false;
         }
     }
@@ -121,7 +121,7 @@ public class CloudinaryService {
             }
             return pathAfterUpload;
         } catch (Exception e) {
-            log.debug("Could not parse publicId from url: {}", imageUrl);
+            log.debug("Không thể trích xuất publicId từ URL: {}", imageUrl);
             return null;
         }
     }

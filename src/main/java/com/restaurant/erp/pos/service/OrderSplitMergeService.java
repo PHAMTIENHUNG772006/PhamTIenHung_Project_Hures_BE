@@ -1,5 +1,7 @@
 package com.restaurant.erp.pos.service;
 
+import com.restaurant.erp.common.exception.BusinessException;
+import com.restaurant.erp.common.exception.ResourceNotFoundException;
 import com.restaurant.erp.pos.entity.Order;
 import com.restaurant.erp.pos.entity.OrderItem;
 import com.restaurant.erp.pos.repository.OrderItemRepository;
@@ -20,7 +22,7 @@ public class OrderSplitMergeService {
     @Transactional
     public Order splitOrder(long originalOrderId, List<Long> orderItemIds, long newTableId) {
         Order originalOrder = orderRepository.findById(originalOrderId)
-                .orElseThrow(() -> new RuntimeException("Order not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại"));
 
         Order newOrder = Order.builder()
                 .branch(originalOrder.getBranch())
@@ -33,7 +35,7 @@ public class OrderSplitMergeService {
         List<OrderItem> itemsToMove = orderItemRepository.findAllById(orderItemIds);
         for (OrderItem item : itemsToMove) {
             if (item.getOrder().getId() != originalOrderId) {
-                throw new RuntimeException("Item does not belong to the original order");
+                throw new BusinessException("Món ăn không thuộc về đơn hàng gốc");
             }
             item.setOrder(newOrder);
         }
@@ -49,9 +51,9 @@ public class OrderSplitMergeService {
     @Transactional
     public void mergeOrders(long sourceOrderId, long destinationOrderId) {
         Order sourceOrder = orderRepository.findById(sourceOrderId)
-                .orElseThrow(() -> new RuntimeException("Source order not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng nguồn"));
         Order destinationOrder = orderRepository.findById(destinationOrderId)
-                .orElseThrow(() -> new RuntimeException("Destination order not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng đích"));
 
         List<OrderItem> sourceOrderItems = sourceOrder.getItems();
         for (OrderItem item : sourceOrderItems) {

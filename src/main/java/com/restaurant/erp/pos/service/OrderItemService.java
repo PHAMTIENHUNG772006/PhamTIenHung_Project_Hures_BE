@@ -64,14 +64,14 @@ public class OrderItemService {
     @Transactional
     public OrderDto.OrderItemDto addItemToOrder(Long orderId, OrderDto.OrderItemDto itemDto) {
         Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại"));
 
         if (order.getStatus() != Order.OrderStatus.OPEN) {
-            throw new BusinessException("Cannot add items to a closed or cancelled order");
+            throw new BusinessException("Không thể thêm món vào đơn hàng đã đóng hoặc bị hủy");
         }
 
         MenuItem menuItem = menuItemRepository.findById(itemDto.getMenuItemId())
-                .orElseThrow(() -> new ResourceNotFoundException("MenuItem not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Món ăn không tồn tại"));
 
         OrderItem item = OrderItem.builder()
                 .order(order)
@@ -95,10 +95,10 @@ public class OrderItemService {
     @Transactional
     public OrderDto.OrderItemDto updateItemStatus(Long itemId, OrderItem.OrderItemStatus targetStatus) {
         OrderItem item = orderItemRepository.findById(itemId)
-                .orElseThrow(() -> new ResourceNotFoundException("OrderItem not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Món trong đơn hàng không tồn tại"));
 
         if (!statusValidator.isValidTransition(item.getStatus(), targetStatus)) {
-            throw new BusinessException("Invalid status transition from " + item.getStatus() + " to " + targetStatus);
+            throw new BusinessException("Trạng thái chuyển đổi không hợp lệ từ " + item.getStatus() + " sang " + targetStatus);
         }
 
         item.setStatus(targetStatus);

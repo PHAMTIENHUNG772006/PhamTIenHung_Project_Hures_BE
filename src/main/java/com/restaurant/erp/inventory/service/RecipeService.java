@@ -56,9 +56,9 @@ public class RecipeService {
     @Transactional
     public IngredientDto.RecipeDto addRecipeLine(IngredientDto.RecipeDto dto) {
         MenuItem item = menuItemRepository.findById(dto.getMenuItemId())
-                .orElseThrow(() -> new ResourceNotFoundException("MenuItem not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Món ăn không tồn tại"));
         IngredientMaster master = ingredientMasterRepository.findById(dto.getIngredientMasterId())
-                .orElseThrow(() -> new ResourceNotFoundException("IngredientMaster not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Nguyên liệu gốc không tồn tại"));
 
         Recipe recipe = Recipe.builder()
                 .menuItem(item)

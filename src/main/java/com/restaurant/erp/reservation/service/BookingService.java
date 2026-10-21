@@ -53,21 +53,44 @@ public class BookingService {
                 .collect(Collectors.toList());
     }
 
+    public List<BookingResponse> getBookingsByPhone(String phone) {
+        if (phone == null || phone.trim().isEmpty()) {
+            return List.of();
+        }
+        return bookingRepository.findByCustomerPhoneOrderByBookingTimeDesc(phone.trim()).stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
     @Transactional
     public BookingResponse createBooking(CreateBookingRequest request) {
         Integer branchId = request.getBranchId() != null ? request.getBranchId() : getActiveBranchId();
         
+        Branch branch = branchRepository.findById(branchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Chi nhánh không tồn tại"));
+
+        DiningTable table = null;
         String bookingDateStr = request.getBookingTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-        boolean locked = tableLockService.lockTable(request.getTableId(), bookingDateStr, 5, 10);
-        if (!locked) {
-            throw new BusinessException("Bàn ăn hiện đang có người thao tác hoặc đang bị khóa. Vui lòng thử lại sau.");
+        boolean tableLocked = false;
+
+        if (request.getTableId() != null) {
+            boolean locked = tableLockService.lockTable(request.getTableId(), bookingDateStr, 5, 10);
+            if (!locked) {
+                throw new BusinessException("Bàn ăn hiện đang có người thao tác hoặc đang bị khóa. Vui lòng thử lại sau.");
+            }
+            tableLocked = true;
+            try {
+                table = tableRepository.findById(request.getTableId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Bàn ăn không tồn tại"));
+            } catch (Exception ex) {
+                if (tableLocked) {
+                    tableLockService.unlockTable(request.getTableId(), bookingDateStr);
+                }
+                throw ex;
+            }
         }
 
         try {
-            Branch branch = branchRepository.findById(branchId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Chi nhánh không tồn tại"));
-            DiningTable table = tableRepository.findById(request.getTableId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Bàn ăn không tồn tại"));
             User customer = null;
             if (request.getCustomerId() != null) {
                 customer = userRepository.findById(request.getCustomerId()).orElse(null);
@@ -88,7 +111,9 @@ public class BookingService {
 
             return mapToResponse(bookingRepository.save(booking));
         } finally {
-            tableLockService.unlockTable(request.getTableId(), bookingDateStr);
+            if (tableLocked && request.getTableId() != null) {
+                tableLockService.unlockTable(request.getTableId(), bookingDateStr);
+            }
         }
     }
 
@@ -99,14 +124,14 @@ public class BookingService {
         String bookingDateStr = dto.getBookingTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
         boolean locked = tableLockService.lockTable(dto.getTableId(), bookingDateStr, 5, 10);
         if (!locked) {
-            throw new BusinessException("Table is currently locked. Another reservation might be in progress.");
+            throw new BusinessException("Bàn ăn hiện đang có người thao tác hoặc đang bị khóa. Vui lòng thử lại sau.");
         }
 
         try {
             Branch branch = branchRepository.findById(branchId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Branch not found"));
+                    .orElseThrow(() -> new ResourceNotFoundException("Chi nhánh không tồn tại"));
             DiningTable table = tableRepository.findById(dto.getTableId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Table not found"));
+                    .orElseThrow(() -> new ResourceNotFoundException("Bàn ăn không tồn tại"));
             User customer = null;
             if (dto.getCustomerId() != null) {
                 customer = userRepository.findById(dto.getCustomerId()).orElse(null);
@@ -134,7 +159,7 @@ public class BookingService {
     @Transactional
     public BookingResponse updateBookingStatus(Long id, Booking.BookingStatus status) {
         Booking booking = bookingRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin đặt bàn với ID: " + id));
         booking.setStatus(status);
         
         if (status == Booking.BookingStatus.SEATED && booking.getTable() != null) {
@@ -151,7 +176,7 @@ public class BookingService {
     @Transactional
     public BookingDto updateStatus(Long id, Booking.BookingStatus status) {
         Booking booking = bookingRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin đặt bàn với ID: " + id));
         booking.setStatus(status);
         
         if (status == Booking.BookingStatus.SEATED && booking.getTable() != null) {

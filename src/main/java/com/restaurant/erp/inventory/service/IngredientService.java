@@ -110,9 +110,9 @@ public class IngredientService {
     @Transactional
     public IngredientDto addIngredientToBranch(IngredientDto dto) {
         Branch branch = branchRepository.findById(getActiveBranchId())
-                .orElseThrow(() -> new ResourceNotFoundException("Branch not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Chi nhánh không tồn tại"));
         IngredientMaster master = ingredientMasterRepository.findById(dto.getMasterId())
-                .orElseThrow(() -> new ResourceNotFoundException("Ingredient master not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Nguyên liệu gốc không tồn tại"));
 
         Ingredient ing = Ingredient.builder()
                 .branch(branch)

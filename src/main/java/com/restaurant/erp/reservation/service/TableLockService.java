@@ -19,11 +19,11 @@ public class TableLockService {
         String lockKey = "lock:table:" + tableId + ":" + bookingDateStr;
         RLock lock = redissonClient.getLock(lockKey);
         try {
-            log.info("Attempting to acquire distributed lock for table {} on {}", tableId, bookingDateStr);
+            log.info("Đang cố gắng chiếm distributed lock cho bàn {} vào ngày {}", tableId, bookingDateStr);
             return lock.tryLock(waitTimeSeconds, leaseTimeSeconds, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            log.error("Lock acquisition interrupted for table {}", tableId, e);
+            log.error("Tiến trình chiếm khóa cho bàn {} bị gián đoạn", tableId, e);
             return false;
         }
     }
@@ -33,7 +33,7 @@ public class TableLockService {
         RLock lock = redissonClient.getLock(lockKey);
         if (lock.isHeldByCurrentThread()) {
             lock.unlock();
-            log.info("Released distributed lock for table {} on {}", tableId, bookingDateStr);
+            log.info("Đã giải phóng distributed lock cho bàn {} vào ngày {}", tableId, bookingDateStr);
         }
     }
 }

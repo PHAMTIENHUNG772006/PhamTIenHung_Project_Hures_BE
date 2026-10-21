@@ -96,7 +96,7 @@ public class UserService {
         Branch branch = null;
         if (request.getBranchId() != null) {
             branch = branchRepository.findById(request.getBranchId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Branch not found with id: " + request.getBranchId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh với ID: " + request.getBranchId()));
         }
 
         String encodedPassword = passwordEncoder.encode(request.getPassword());
@@ -125,14 +125,20 @@ public class UserService {
 
     public UserResponse getUserResponseById(Long id) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với ID: " + id));
+        return mapToResponse(user);
+    }
+
+    public UserResponse getUserResponseByUsername(String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với tên đăng nhập: " + username));
         return mapToResponse(user);
     }
 
     @Transactional
     public UserResponse updateUser(Long id, UpdateUserRequest request) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với ID: " + id));
 
         user.setFullName(request.getFullName().trim());
         if (request.getPhoneNumber() != null) {
@@ -152,7 +158,7 @@ public class UserService {
 
         if (request.getBranchId() != null) {
             Branch branch = branchRepository.findById(request.getBranchId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Branch not found with id: " + request.getBranchId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh với ID: " + request.getBranchId()));
             user.setBranch(branch);
         }
 
@@ -187,16 +193,16 @@ public class UserService {
 
     public UserDto.AuthResponse refreshToken(String refreshToken) {
         if (refreshToken == null || refreshToken.isBlank()) {
-            throw new BusinessException("Refresh token is required");
+            throw new BusinessException("Refresh token không được để trống");
         }
         String username = jwtProvider.extractUsername(refreshToken);
         UserDetails userDetails = userDetailsService.loadUserByUsername(username);
         if (!jwtProvider.validateToken(refreshToken, userDetails)) {
-            throw new BusinessException("Invalid or expired refresh token");
+            throw new BusinessException("Refresh token không hợp lệ hoặc đã hết hạn");
         }
         String newToken = jwtProvider.generateToken(userDetails);
         User user = userRepository.findByUsernameOrEmail(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + username));
+                .orElseThrow(() -> new ResourceNotFoundException("Người dùng không tồn tại: " + username));
         return UserDto.AuthResponse.builder()
                 .token(newToken)
                 .user(mapToDto(user))
@@ -221,7 +227,7 @@ public class UserService {
         Branch branch = null;
         if (request.getBranchId() != null) {
             branch = branchRepository.findById(request.getBranchId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Branch not found with id: " + request.getBranchId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh với ID: " + request.getBranchId()));
         }
 
         String encodedPassword = passwordEncoder.encode(request.getPassword());
@@ -250,14 +256,14 @@ public class UserService {
 
     public UserDto getUserById(Long id) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với ID: " + id));
         return mapToDto(user);
     }
 
     @Transactional
     public UserDto updateUser(Long id, UserDto dto) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với ID: " + id));
         
         user.setFullName(dto.getFullName());
         user.setPhoneNumber(dto.getPhoneNumber());
@@ -273,7 +279,7 @@ public class UserService {
 
         if (dto.getBranchId() != null) {
             Branch branch = branchRepository.findById(dto.getBranchId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Branch not found with id: " + dto.getBranchId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh với ID: " + dto.getBranchId()));
             user.setBranch(branch);
         }
 

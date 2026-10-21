@@ -20,10 +20,10 @@ public class CustomUserDetailsService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         User user = userRepository.findByUsernameOrEmail(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with username or email: " + username));
+                .orElseThrow(() -> new UsernameNotFoundException("Không tìm thấy người dùng với tên đăng nhập hoặc email: " + username));
 
         if (Boolean.FALSE.equals(user.getIsActive())) {
-            throw new UsernameNotFoundException("User account is inactive: " + username);
+            throw new UsernameNotFoundException("Tài khoản người dùng đã bị vô hiệu hóa: " + username);
         }
 
         return new org.springframework.security.core.userdetails.User(

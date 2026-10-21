@@ -33,6 +33,12 @@ public class BookingController {
         return ResponseEntity.ok(ApiResponse.success(bookingService.createBooking(request), "Đặt bàn thành công"));
     }
 
+    @GetMapping("/api/bookings/track")
+    @Operation(summary = "Tra cứu danh sách đặt bàn theo số điện thoại khách hàng")
+    public ResponseEntity<ApiResponse<List<BookingResponse>>> trackBookings(@RequestParam String phone) {
+        return ResponseEntity.ok(ApiResponse.success(bookingService.getBookingsByPhone(phone)));
+    }
+
     @PutMapping("/api/bookings/{id}/status")
     @Operation(summary = "Cập nhật trạng thái đặt bàn (PENDING, CONFIRMED, SEATED, CANCELLED)")
     public ResponseEntity<ApiResponse<BookingResponse>> updateStatus(

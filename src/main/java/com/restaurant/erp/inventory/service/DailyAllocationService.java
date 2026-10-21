@@ -124,14 +124,14 @@ public class DailyAllocationService {
     @Transactional
     public List<DailyAllocationDto.Response> createBatchAllocation(DailyAllocationDto.CreateBatchRequest request) {
         Branch branch = branchRepository.findById(request.getBranchId())
-                .orElseThrow(() -> new IllegalArgumentException("Branch not found with ID: " + request.getBranchId()));
+                .orElseThrow(() -> new IllegalArgumentException("Chi nhánh không tồn tại với ID: " + request.getBranchId()));
 
         LocalDate allocDate = (request.getAllocationDate() != null) ? request.getAllocationDate() : LocalDate.now();
         List<DailyIngredientAllocation> results = new ArrayList<>();
 
         for (DailyAllocationDto.CreateItemRequest item : request.getItems()) {
             Ingredient ingredient = ingredientRepository.findById(item.getIngredientId())
-                    .orElseThrow(() -> new IllegalArgumentException("Ingredient not found with ID: " + item.getIngredientId()));
+                    .orElseThrow(() -> new IllegalArgumentException("Nguyên liệu không tồn tại với ID: " + item.getIngredientId()));
 
             DailyIngredientAllocation allocation = allocationRepository
                     .findByBranchIdAndIngredientIdAndAllocationDate(branch.getId(), ingredient.getId(), allocDate)
@@ -198,7 +198,7 @@ public class DailyAllocationService {
 
         for (DailyAllocationDto.ReconcileItemRequest item : request.getItems()) {
             DailyIngredientAllocation alloc = allocationRepository.findById(item.getAllocationId())
-                    .orElseThrow(() -> new IllegalArgumentException("Allocation not found with ID: " + item.getAllocationId()));
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu cấp phát với ID: " + item.getAllocationId()));
 
             double expected = Math.max(0, alloc.getAllocatedQuantity() - alloc.getUsedQuantity());
             double actual = (item.getActualRemaining() != null) ? item.getActualRemaining() : expected;

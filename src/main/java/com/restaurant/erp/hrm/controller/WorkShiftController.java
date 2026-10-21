@@ -35,18 +35,18 @@ public class WorkShiftController {
 
     @PostMapping
     public ResponseEntity<ApiResponse<WorkShiftResponse>> scheduleShift(@Valid @RequestBody ScheduleShiftRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(shiftSchedulingService.scheduleShift(request), "Shift scheduled successfully"));
+        return ResponseEntity.ok(ApiResponse.success(shiftSchedulingService.scheduleShift(request), "Xếp lịch ca làm việc thành công"));
     }
 
     @PostMapping("/check-in")
     public ResponseEntity<ApiResponse<WorkShiftResponse>> checkIn(
-            @RequestParam Long userId,
-            @RequestParam(defaultValue = "FACE_ID") String method) {
-        return ResponseEntity.ok(ApiResponse.success(checkInService.checkInResponse(userId, method), "Checked in successfully"));
+        @RequestParam Long userId,
+        @RequestParam(defaultValue = "FACE_ID") String method) {
+        return ResponseEntity.ok(ApiResponse.success(checkInService.checkInResponse(userId, method), "Điểm danh vào ca thành công"));
     }
 
     @PostMapping("/check-out")
     public ResponseEntity<ApiResponse<WorkShiftResponse>> checkOut(@RequestParam Long userId) {
-        return ResponseEntity.ok(ApiResponse.success(checkInService.checkOutResponse(userId), "Checked out successfully"));
+        return ResponseEntity.ok(ApiResponse.success(checkInService.checkOutResponse(userId), "Điểm danh ra ca thành công"));
     }
 }

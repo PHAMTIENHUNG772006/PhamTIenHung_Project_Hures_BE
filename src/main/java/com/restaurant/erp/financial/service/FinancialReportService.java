@@ -1,6 +1,7 @@
 package com.restaurant.erp.financial.service;
 
 import com.restaurant.erp.common.context.BranchContext;
+import com.restaurant.erp.common.exception.BusinessException;
 import com.restaurant.erp.financial.dto.FinancialReportDto;
 import com.restaurant.erp.financial.dto.response.FinancialReportResponse;
 import com.restaurant.erp.financial.entity.DailyFinancialSummary;
@@ -20,7 +21,7 @@ public class FinancialReportService {
     private Integer getActiveBranchId() {
         Integer branchId = BranchContext.getCurrentBranchId();
         if (branchId == null) {
-            throw new RuntimeException("Branch context is not set");
+            throw new BusinessException("Ngữ cảnh chi nhánh chưa được thiết lập");
         }
         return branchId;
     }

@@ -60,10 +60,10 @@ public class PaymentService {
     @Transactional
     public PaymentDto processPayment(PaymentDto dto) {
         Order order = orderRepository.findById(dto.getOrderId())
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại"));
 
         if (order.getStatus() == Order.OrderStatus.PAID) {
-            throw new BusinessException("Order is already paid");
+            throw new BusinessException("Đơn hàng này đã được thanh toán trước đó");
         }
 
         Payment payment = Payment.builder()

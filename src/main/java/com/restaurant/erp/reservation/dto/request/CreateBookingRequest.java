@@ -30,8 +30,7 @@ public class CreateBookingRequest {
     @Schema(description = "ID khách hàng (nếu là khách đã có tài khoản)")
     private Long customerId;
 
-    @Schema(description = "ID bàn ăn chọn đặt", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
-    @NotNull(message = "Vui lòng chọn bàn ăn")
+    @Schema(description = "ID bàn ăn chọn đặt (tùy chọn hoặc lễ tân sắp xếp)", example = "1")
     private Integer tableId;
 
     @Schema(description = "Tên khách hàng liên hệ", example = "Nguyễn Văn A", requiredMode = Schema.RequiredMode.REQUIRED)

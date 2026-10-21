@@ -28,7 +28,7 @@ public class DailyAllocationController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return ResponseEntity.ok(ApiResponse.success(
                 dailyAllocationService.getAllocationResponses(branchId, date),
-                "Daily kitchen allocations retrieved"
+                "Lấy danh sách cấp phát nguyên liệu trong ngày thành công"
         ));
     }
 
@@ -37,7 +37,7 @@ public class DailyAllocationController {
             @Valid @RequestBody CreateDailyAllocationBatchRequest request) {
         return ResponseEntity.ok(ApiResponse.success(
                 dailyAllocationService.createBatchAllocation(request),
-                "Daily kitchen allocations created successfully"
+                "Cấp phát nguyên liệu bếp trong ngày thành công"
         ));
     }
 
@@ -46,7 +46,7 @@ public class DailyAllocationController {
             @Valid @RequestBody ReconcileDailyAllocationBatchRequest request) {
         return ResponseEntity.ok(ApiResponse.success(
                 dailyAllocationService.reconcileBatch(request),
-                "Daily kitchen reconciliation completed and returned to warehouse"
+                "Kiểm kê và hoàn trả nguyên liệu về kho thành công"
         ));
     }
 
@@ -57,6 +57,6 @@ public class DailyAllocationController {
             @RequestParam Double quantity,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         dailyAllocationService.recordConsumption(branchId, ingredientId, date, quantity);
-        return ResponseEntity.ok(ApiResponse.success("OK", "Consumption recorded"));
+        return ResponseEntity.ok(ApiResponse.success("OK", "Ghi nhận tiêu hao nguyên liệu thành công"));
     }
 }

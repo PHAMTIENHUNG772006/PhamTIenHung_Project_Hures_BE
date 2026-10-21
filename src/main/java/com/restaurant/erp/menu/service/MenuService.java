@@ -69,7 +69,7 @@ public class MenuService {
     @CacheEvict(value = "categories", allEntries = true)
     public CategoryResponse updateCategory(Integer id, UpdateCategoryRequest request) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục với ID: " + id));
         category.setName(request.getName().trim());
         if (request.getDisplayOrder() != null) {
             category.setDisplayOrder(request.getDisplayOrder());
@@ -112,7 +112,7 @@ public class MenuService {
     @CacheEvict(value = {"menuItems", "categories"}, allEntries = true)
     public MenuItemResponse createMenuItem(CreateMenuItemRequest request) {
         Category category = categoryRepository.findById(request.getCategoryId())
-                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + request.getCategoryId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục với ID: " + request.getCategoryId()));
 
         MenuItem item = MenuItem.builder()
                 .category(category)
@@ -130,7 +130,7 @@ public class MenuService {
     @CacheEvict(value = {"menuItems", "categories"}, allEntries = true)
     public MenuItemResponse updateMenuItem(Integer id, UpdateMenuItemRequest request) {
         MenuItem item = menuItemRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("MenuItem not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy món ăn với ID: " + id));
         item.setName(request.getName().trim());
         item.setDescription(request.getDescription());
         item.setPrice(request.getPrice());
@@ -141,7 +141,7 @@ public class MenuService {
 
         if (request.getCategoryId() != null) {
             Category category = categoryRepository.findById(request.getCategoryId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + request.getCategoryId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục với ID: " + request.getCategoryId()));
             item.setCategory(category);
         }
 
@@ -151,7 +151,7 @@ public class MenuService {
     @Transactional
     public MenuDto createMenuItem(MenuDto dto) {
         Category category = categoryRepository.findById(dto.getCategoryId())
-                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + dto.getCategoryId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục với ID: " + dto.getCategoryId()));
 
         MenuItem item = MenuItem.builder()
                 .category(category)
@@ -168,7 +168,7 @@ public class MenuService {
     @Transactional
     public MenuDto updateMenuItem(Integer id, MenuDto dto) {
         MenuItem item = menuItemRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("MenuItem not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy món ăn với ID: " + id));
         item.setName(dto.getName());
         item.setDescription(dto.getDescription());
         item.setPrice(dto.getPrice());
@@ -179,7 +179,7 @@ public class MenuService {
 
         if (dto.getCategoryId() != null) {
             Category category = categoryRepository.findById(dto.getCategoryId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + dto.getCategoryId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục với ID: " + dto.getCategoryId()));
             item.setCategory(category);
         }
 

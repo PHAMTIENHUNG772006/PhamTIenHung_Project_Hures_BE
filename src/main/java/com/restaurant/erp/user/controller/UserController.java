@@ -25,15 +25,73 @@ public class UserController {
     private final UserService userService;
 
     @PostMapping({"/api/auth/login", "/api/users/login"})
-    @Operation(summary = "Đăng nhập tài khoản")
-    public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(userService.loginUser(request), "Đăng nhập thành công"));
+    @Operation(summary = "Đăng nhập tài khoản và thiết lập HttpOnly Cookie")
+    public ResponseEntity<ApiResponse<AuthResponse>> login(
+            @Valid @RequestBody LoginRequest request,
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
+        AuthResponse authResponse = userService.loginUser(request);
+
+        boolean isHttps = httpRequest.isSecure() || "https".equalsIgnoreCase(httpRequest.getHeader("X-Forwarded-Proto"));
+        org.springframework.http.ResponseCookie cookie = org.springframework.http.ResponseCookie.from("token", authResponse.getToken())
+                .httpOnly(true)
+                .secure(isHttps)
+                .path("/")
+                .maxAge(java.time.Duration.ofDays(1))
+                .sameSite("Strict")
+                .build();
+
+        return ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.SET_COOKIE, cookie.toString())
+                .body(ApiResponse.success(authResponse, "Đăng nhập thành công"));
+    }
+
+    @PostMapping({"/api/auth/logout", "/api/users/logout"})
+    @Operation(summary = "Đăng xuất tài khoản và xóa HttpOnly Cookie")
+    public ResponseEntity<ApiResponse<Void>> logout(jakarta.servlet.http.HttpServletRequest httpRequest) {
+        boolean isHttps = httpRequest.isSecure() || "https".equalsIgnoreCase(httpRequest.getHeader("X-Forwarded-Proto"));
+        org.springframework.http.ResponseCookie clearCookie = org.springframework.http.ResponseCookie.from("token", "")
+                .httpOnly(true)
+                .secure(isHttps)
+                .path("/")
+                .maxAge(0)
+                .sameSite("Strict")
+                .build();
+
+        return ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.SET_COOKIE, clearCookie.toString())
+                .body(ApiResponse.success(null, "Đăng xuất thành công"));
+    }
+
+    @GetMapping({"/api/auth/me", "/api/users/me"})
+    @Operation(summary = "Lấy thông tin người dùng hiện tại từ Context xác thực")
+    public ResponseEntity<ApiResponse<UserResponse>> getCurrentUser() {
+        org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Người dùng chưa được xác thực"));
+        }
+        return ResponseEntity.ok(ApiResponse.success(userService.getUserResponseByUsername(auth.getName())));
     }
 
     @PostMapping({"/api/auth/refresh", "/api/users/refresh"})
     @Operation(summary = "Làm mới Access Token")
-    public ResponseEntity<ApiResponse<AuthResponse>> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(userService.refreshTokenUser(request), "Cấp mới token thành công"));
+    public ResponseEntity<ApiResponse<AuthResponse>> refreshToken(
+            @Valid @RequestBody RefreshTokenRequest request,
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
+        AuthResponse authResponse = userService.refreshTokenUser(request);
+
+        boolean isHttps = httpRequest.isSecure() || "https".equalsIgnoreCase(httpRequest.getHeader("X-Forwarded-Proto"));
+        org.springframework.http.ResponseCookie cookie = org.springframework.http.ResponseCookie.from("token", authResponse.getToken())
+                .httpOnly(true)
+                .secure(isHttps)
+                .path("/")
+                .maxAge(java.time.Duration.ofDays(1))
+                .sameSite("Strict")
+                .build();
+
+        return ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.SET_COOKIE, cookie.toString())
+                .body(ApiResponse.success(authResponse, "Cấp mới token thành công"));
     }
 
     @PostMapping({"/api/auth/register", "/api/users/register"})

@@ -44,7 +44,7 @@ public class TableService {
         Integer branchId = getActiveBranchId();
         return branchRepository.findById(branchId)
                 .orElseGet(() -> branchRepository.findAll().stream().findFirst()
-                        .orElseThrow(() -> new ResourceNotFoundException("No branches available in system")));
+                        .orElseThrow(() -> new ResourceNotFoundException("Không có chi nhánh nào khả dụng trong hệ thống")));
     }
 
     @Transactional(readOnly = true)
@@ -105,7 +105,7 @@ public class TableService {
     @Transactional
     public AreaResponse updateArea(Integer id, UpdateAreaRequest request) {
         Area area = areaRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Area not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khu vực với ID: " + id));
         String areaName = request.getName() != null ? request.getName().trim() : "";
         if (areaRepository.findByBranchId(area.getBranch().getId()).stream()
                 .anyMatch(a -> !a.getId().equals(id) && a.getName().equalsIgnoreCase(areaName))) {
@@ -137,7 +137,7 @@ public class TableService {
     @Transactional
     public void deleteArea(Integer id) {
         Area area = areaRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Area not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khu vực với ID: " + id));
         // Delete child tables in this area
         List<DiningTable> tables = tableRepository.findByBranchIdAndAreaId(area.getBranch().getId(), id);
         tableRepository.deleteAll(tables);
@@ -166,7 +166,7 @@ public class TableService {
     public TableResponse createTable(CreateTableRequest request) {
         Branch branch = getBranch();
         Area area = areaRepository.findById(request.getAreaId())
-                .orElseThrow(() -> new ResourceNotFoundException("Area not found with id: " + request.getAreaId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khu vực với ID: " + request.getAreaId()));
 
         String tableNumber = request.getName();
 
@@ -202,13 +202,13 @@ public class TableService {
     @Transactional
     public TableResponse updateTable(Integer id, UpdateTableRequest request) {
         DiningTable table = tableRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Table not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bàn ăn với ID: " + id));
 
         String newTableNumber = request.getName();
 
         if (request.getAreaId() != null && !request.getAreaId().equals(table.getArea().getId())) {
             Area newArea = areaRepository.findById(request.getAreaId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Area not found with id: " + request.getAreaId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khu vực với ID: " + request.getAreaId()));
             table.setArea(newArea);
         }
 
@@ -246,14 +246,14 @@ public class TableService {
     @Transactional
     public void deleteTable(Integer id) {
         DiningTable table = tableRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Table not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bàn ăn với ID: " + id));
         tableRepository.delete(table);
     }
 
     @Transactional
     public TableResponse updateTableStatus(Integer tableId, DiningTable.TableStatus status) {
         DiningTable table = tableRepository.findById(tableId)
-                .orElseThrow(() -> new ResourceNotFoundException("Table not found with id: " + tableId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bàn ăn với ID: " + tableId));
         table.setStatus(status);
         return mapToTableResponse(tableRepository.save(table));
     }

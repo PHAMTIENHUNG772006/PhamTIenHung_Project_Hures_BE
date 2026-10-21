@@ -68,7 +68,7 @@ public class IdempotencyAspect {
         if (bucket.isExists()) {
             String cachedValue = bucket.get();
             if (PROCESSING_FLAG.equals(cachedValue)) {
-                log.warn("Concurrent request with same Idempotency-Key: {}", idempotencyKey);
+                log.warn("Phát hiện yêu cầu đồng thời với cùng Idempotency-Key: {}", idempotencyKey);
                 throw new BusinessException("Yêu cầu đang được hệ thống xử lý, vui lòng chờ trong giây lát.");
             }
 
@@ -81,11 +81,11 @@ public class IdempotencyAspect {
                     Type bodyType = paramType.getActualTypeArguments()[0];
                     JavaType javaBodyType = objectMapper.constructType(bodyType);
                     Object body = objectMapper.readValue(cachedResponse.getBodyJson(), javaBodyType);
-                    log.info("Idempotent hit for key: [{}]. Returning cached response with status {}", idempotencyKey, cachedResponse.getStatusCode());
+                    log.info("Khớp khóa idempotent: [{}]. Đang trả về phản hồi lưu tạm với mã trạng thái {}", idempotencyKey, cachedResponse.getStatusCode());
                     return ResponseEntity.status(cachedResponse.getStatusCode()).body(body);
                 }
             } catch (Exception ex) {
-                log.error("Failed to parse cached idempotent response for key {}: {}", idempotencyKey, ex.getMessage());
+                log.error("Không thể phân tích phản hồi idempotent lưu tạm cho khóa {}: {}", idempotencyKey, ex.getMessage());
             }
         }
 
@@ -106,10 +106,10 @@ public class IdempotencyAspect {
                 CachedIdempotentResponse cached = new CachedIdempotentResponse(responseEntity.getStatusCode().value(), bodyJson);
                 String serialized = objectMapper.writeValueAsString(cached);
                 bucket.set(serialized, idempotent.expireHours(), TimeUnit.HOURS);
-                log.info("Idempotent response cached for key: [{}] with TTL {} hours", idempotencyKey, idempotent.expireHours());
+                log.info("Đã lưu tạm phản hồi idempotent cho khóa: [{}] với thời gian hết hạn {} giờ", idempotencyKey, idempotent.expireHours());
             }
         } catch (Exception ex) {
-            log.error("Failed to cache idempotent response for key {}: {}", idempotencyKey, ex.getMessage());
+            log.error("Không thể lưu tạm phản hồi idempotent cho khóa {}: {}", idempotencyKey, ex.getMessage());
         }
 
         return result;
