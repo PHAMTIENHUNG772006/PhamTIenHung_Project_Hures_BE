@@ -8,6 +8,10 @@ import org.springframework.stereotype.Service;
 
 import java.util.concurrent.TimeUnit;
 
+/**
+ * Service quản lý khóa phân tán (Distributed Lock) qua Redis/Redisson
+ * nhằm ngăn chặn xung đột (Race Condition) khi nhiều khách cùng đặt một bàn tại một thời điểm.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -15,6 +19,15 @@ public class TableLockService {
 
     private final RedissonClient redissonClient;
 
+    /**
+     * Chiếm khóa phân tán trên một bàn ăn cho một ngày cụ thể.
+     *
+     * @param tableId ID của bàn ăn
+     * @param bookingDateStr Chuỗi ngày đặt bàn (định dạng yyyy-MM-dd)
+     * @param waitTimeSeconds Thời gian tối đa chờ chiếm khóa (giây)
+     * @param leaseTimeSeconds Thời gian tự động giải phóng khóa nếu không unlock (giây)
+     * @return boolean true nếu chiếm khóa thành công, false nếu bàn đang bị chiếm
+     */
     public boolean lockTable(Integer tableId, String bookingDateStr, long waitTimeSeconds, long leaseTimeSeconds) {
         String lockKey = "lock:table:" + tableId + ":" + bookingDateStr;
         RLock lock = redissonClient.getLock(lockKey);
@@ -28,6 +41,12 @@ public class TableLockService {
         }
     }
 
+    /**
+     * Giải phóng khóa phân tán của bàn ăn sau khi hoàn tất giao dịch đặt bàn.
+     *
+     * @param tableId ID của bàn ăn
+     * @param bookingDateStr Chuỗi ngày đặt bàn (định dạng yyyy-MM-dd)
+     */
     public void unlockTable(Integer tableId, String bookingDateStr) {
         String lockKey = "lock:table:" + tableId + ":" + bookingDateStr;
         RLock lock = redissonClient.getLock(lockKey);

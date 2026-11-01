@@ -6,7 +6,6 @@ import com.restaurant.erp.common.context.BranchContext;
 import com.restaurant.erp.common.exception.ResourceNotFoundException;
 import com.restaurant.erp.menu.entity.MenuItem;
 import com.restaurant.erp.menu.repository.MenuItemRepository;
-import com.restaurant.erp.pos.dto.OrderDto;
 import com.restaurant.erp.pos.dto.request.CreateOrderItemRequest;
 import com.restaurant.erp.pos.dto.request.CreateOrderRequest;
 import com.restaurant.erp.pos.dto.response.OrderItemResponse;
@@ -27,6 +26,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * Service quản lý đơn hàng tại bàn (POS Orders), tính toán thuế VAT, giảm giá và tổng tiền hóa đơn.
+ */
 @Service
 @RequiredArgsConstructor
 public class OrderService {
@@ -37,6 +39,11 @@ public class OrderService {
     private final TableRepository tableRepository;
     private final MenuItemRepository menuItemRepository;
 
+    /**
+     * Lấy ID chi nhánh hiện tại từ Context.
+     *
+     * @return Integer ID chi nhánh hoạt động
+     */
     private Integer getActiveBranchId() {
         Integer branchId = BranchContext.getCurrentBranchId();
         if (branchId == null) {
@@ -45,30 +52,35 @@ public class OrderService {
         return branchId;
     }
 
+    /**
+     * Lấy danh sách toàn bộ đơn hàng của chi nhánh hiện tại kèm danh sách món chi tiết.
+     *
+     * @return List danh sách OrderResponse
+     */
     public List<OrderResponse> getOrderResponses() {
         return orderRepository.findByBranchId(getActiveBranchId()).stream()
                 .map(this::mapToOrderResponse)
                 .collect(Collectors.toList());
     }
 
-    public List<OrderDto> getOrders() {
-        return orderRepository.findByBranchId(getActiveBranchId()).stream()
-                .map(this::mapToDto)
-                .collect(Collectors.toList());
-    }
-
+    /**
+     * Lấy thông tin chi tiết của một đơn hàng cụ thể theo ID.
+     *
+     * @param id ID của đơn hàng
+     * @return OrderResponse chi tiết đơn hàng
+     */
     public OrderResponse getOrderResponseById(Long id) {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại: " + id));
         return mapToOrderResponse(order);
     }
 
-    public OrderDto getOrderById(Long id) {
-        Order order = orderRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại với ID: " + id));
-        return mapToDto(order);
-    }
-
+    /**
+     * Khởi tạo một đơn hàng mới tại bàn cho khách, ghi nhận nhân viên phục vụ, các món gọi ban đầu và tự động tính tiền.
+     *
+     * @param request Dữ liệu tạo đơn (bàn, nhân viên phục vụ, thu ngân, món ăn kèm số lượng)
+     * @return OrderResponse thông tin đơn hàng vừa khởi tạo
+     */
     @Transactional
     public OrderResponse createOrder(CreateOrderRequest request) {
         Integer branchId = request.getBranchId() != null ? request.getBranchId() : getActiveBranchId();
@@ -122,31 +134,12 @@ public class OrderService {
         return mapToOrderResponse(saved);
     }
 
-    @Transactional
-    public OrderDto createOrder(OrderDto dto) {
-        Branch branch = branchRepository.findById(getActiveBranchId())
-                .orElseThrow(() -> new ResourceNotFoundException("Chi nhánh không tồn tại"));
-
-        User waiter = null;
-        if (dto.getWaiterId() != null) {
-            waiter = userRepository.findById(dto.getWaiterId()).orElse(null);
-        }
-
-        Order order = Order.builder()
-                .branch(branch)
-                .tableId(dto.getTableId())
-                .waiter(waiter)
-                .bookingId(dto.getBookingId())
-                .status(Order.OrderStatus.OPEN)
-                .totalAmount(BigDecimal.ZERO)
-                .discountAmount(dto.getDiscountAmount() != null ? dto.getDiscountAmount() : BigDecimal.ZERO)
-                .taxAmount(BigDecimal.ZERO)
-                .finalAmount(BigDecimal.ZERO)
-                .build();
-
-        return mapToDto(orderRepository.save(order));
-    }
-
+    /**
+     * Tính toán lại tổng tiền món ăn, thuế VAT 8% và số tiền thanh toán cuối cùng của đơn hàng.
+     * Bỏ qua các món đã bị hủy (CANCELLED).
+     *
+     * @param order Thực thể đơn hàng cần cập nhật tổng tiền
+     */
     @Transactional
     public void recalculateOrderTotals(Order order) {
         BigDecimal total = BigDecimal.ZERO;
@@ -157,7 +150,7 @@ public class OrderService {
         }
         order.setTotalAmount(total);
 
-        // Compute 8% VAT tax
+        // Tính 8% thuế GTGT VAT
         BigDecimal tax = total.subtract(order.getDiscountAmount()).multiply(BigDecimal.valueOf(0.08));
         if (tax.compareTo(BigDecimal.ZERO) < 0) {
             tax = BigDecimal.ZERO;
@@ -173,6 +166,12 @@ public class OrderService {
         orderRepository.save(order);
     }
 
+    /**
+     * Chuyển đổi thực thể Order sang OrderResponse DTO để trả về Client.
+     *
+     * @param order Thực thể Order
+     * @return OrderResponse DTO
+     */
     public OrderResponse mapToOrderResponse(Order order) {
         if (order == null) return null;
         String tableName = null;
@@ -205,6 +204,12 @@ public class OrderService {
                 .build();
     }
 
+    /**
+     * Chuyển đổi thực thể OrderItem sang OrderItemResponse DTO.
+     *
+     * @param item Thực thể OrderItem
+     * @return OrderItemResponse DTO
+     */
     public OrderItemResponse mapToOrderItemResponse(OrderItem item) {
         if (item == null) return null;
         BigDecimal price = item.getPrice() != null ? item.getPrice() : BigDecimal.ZERO;
@@ -216,36 +221,6 @@ public class OrderService {
                 .quantity(item.getQuantity())
                 .price(price)
                 .subtotal(subtotal)
-                .note(item.getNote())
-                .status(item.getStatus())
-                .build();
-    }
-
-    public OrderDto mapToDto(Order order) {
-        if (order == null) return null;
-        return OrderDto.builder()
-                .id(order.getId())
-                .branchId(order.getBranch().getId())
-                .tableId(order.getTableId())
-                .waiterId(order.getWaiter() != null ? order.getWaiter().getId() : null)
-                .cashierId(order.getCashier() != null ? order.getCashier().getId() : null)
-                .bookingId(order.getBookingId())
-                .totalAmount(order.getTotalAmount())
-                .discountAmount(order.getDiscountAmount())
-                .taxAmount(order.getTaxAmount())
-                .finalAmount(order.getFinalAmount())
-                .status(order.getStatus())
-                .items(order.getItems().stream().map(this::mapItemToDto).collect(Collectors.toList()))
-                .build();
-    }
-
-    private OrderDto.OrderItemDto mapItemToDto(OrderItem item) {
-        return OrderDto.OrderItemDto.builder()
-                .id(item.getId())
-                .menuItemId(item.getMenuItem().getId())
-                .menuItemName(item.getMenuItem().getName())
-                .quantity(item.getQuantity())
-                .price(item.getPrice())
                 .note(item.getNote())
                 .status(item.getStatus())
                 .build();

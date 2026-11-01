@@ -4,7 +4,6 @@ import com.restaurant.erp.branch.entity.Branch;
 import com.restaurant.erp.branch.repository.BranchRepository;
 import com.restaurant.erp.common.context.BranchContext;
 import com.restaurant.erp.common.exception.ResourceNotFoundException;
-import com.restaurant.erp.hrm.dto.WorkShiftDto;
 import com.restaurant.erp.hrm.dto.request.ScheduleShiftRequest;
 import com.restaurant.erp.hrm.dto.response.WorkShiftResponse;
 import com.restaurant.erp.hrm.entity.WorkShift;
@@ -20,6 +19,9 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * Service quản lý lịch phân ca làm việc (Roster Scheduling) của nhân sự theo từng chi nhánh.
+ */
 @Service
 @RequiredArgsConstructor
 public class ShiftSchedulingService {
@@ -28,6 +30,11 @@ public class ShiftSchedulingService {
     private final BranchRepository branchRepository;
     private final UserRepository userRepository;
 
+    /**
+     * Lấy ID chi nhánh hiện tại từ ThreadLocal Context của request.
+     *
+     * @return Integer ID chi nhánh hoạt động
+     */
     private Integer getActiveBranchId() {
         Integer branchId = BranchContext.getCurrentBranchId();
         if (branchId == null) {
@@ -36,6 +43,12 @@ public class ShiftSchedulingService {
         return branchId;
     }
 
+    /**
+     * Lấy danh sách lịch ca làm việc theo ngày chỉ định (hoặc toàn bộ ca nếu không truyền ngày) tại chi nhánh hiện tại.
+     *
+     * @param date Ngày làm việc cần tra cứu (nullable)
+     * @return List danh sách WorkShiftResponse
+     */
     public List<WorkShiftResponse> getShiftResponsesForDate(LocalDate date) {
         Integer branchId = getActiveBranchId();
         List<WorkShift> shifts = (date != null)
@@ -44,14 +57,12 @@ public class ShiftSchedulingService {
         return shifts.stream().map(this::mapToResponse).collect(Collectors.toList());
     }
 
-    public List<WorkShiftDto> getShiftsForDate(LocalDate date) {
-        Integer branchId = getActiveBranchId();
-        List<WorkShift> shifts = (date != null)
-                ? workShiftRepository.findByBranchIdAndShiftDate(branchId, date)
-                : workShiftRepository.findByBranchId(branchId);
-        return shifts.stream().map(this::mapToDto).collect(Collectors.toList());
-    }
-
+    /**
+     * Tạo mới hoặc xếp lịch ca làm việc cho một nhân sự theo yêu cầu.
+     *
+     * @param request Dữ liệu yêu cầu phân ca gồm userId, branchId, ngày làm, giờ bắt đầu và kết thúc ca
+     * @return WorkShiftResponse thông tin ca làm việc đã được xếp lịch
+     */
     @Transactional
     public WorkShiftResponse scheduleShift(ScheduleShiftRequest request) {
         Integer branchId = request.getBranchId() != null ? request.getBranchId() : getActiveBranchId();
@@ -73,20 +84,14 @@ public class ShiftSchedulingService {
         return mapToResponse(workShiftRepository.save(shift));
     }
 
-    @Transactional
-    public WorkShiftDto scheduleShift(WorkShiftDto dto) {
-        ScheduleShiftRequest req = ScheduleShiftRequest.builder()
-                .branchId(dto.getBranchId())
-                .userId(dto.getUserId())
-                .shiftDate(dto.getShiftDate())
-                .scheduledStart(dto.getScheduledStart())
-                .scheduledEnd(dto.getScheduledEnd())
-                .build();
-        WorkShiftResponse res = scheduleShift(req);
-        return mapResponseToDto(res);
-    }
-
+    /**
+     * Chuyển đổi thực thể WorkShift sang WorkShiftResponse DTO để trả về Client.
+     *
+     * @param ws Thực thể ca làm việc WorkShift
+     * @return WorkShiftResponse DTO
+     */
     public WorkShiftResponse mapToResponse(WorkShift ws) {
+        if (ws == null) return null;
         return WorkShiftResponse.builder()
                 .id(ws.getId())
                 .branchId(ws.getBranch().getId())
@@ -99,26 +104,6 @@ public class ShiftSchedulingService {
                 .actualCheckOut(ws.getActualCheckOut())
                 .status(ws.getStatus())
                 .checkInMethod(ws.getCheckInMethod())
-                .build();
-    }
-
-    private WorkShiftDto mapToDto(WorkShift ws) {
-        return mapResponseToDto(mapToResponse(ws));
-    }
-
-    private WorkShiftDto mapResponseToDto(WorkShiftResponse r) {
-        return WorkShiftDto.builder()
-                .id(r.getId())
-                .branchId(r.getBranchId())
-                .userId(r.getUserId())
-                .userFullName(r.getUserFullName())
-                .shiftDate(r.getShiftDate())
-                .scheduledStart(r.getScheduledStart())
-                .scheduledEnd(r.getScheduledEnd())
-                .actualCheckIn(r.getActualCheckIn())
-                .actualCheckOut(r.getActualCheckOut())
-                .status(r.getStatus())
-                .checkInMethod(r.getCheckInMethod())
                 .build();
     }
 }

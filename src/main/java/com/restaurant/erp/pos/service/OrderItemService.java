@@ -4,7 +4,6 @@ import com.restaurant.erp.common.exception.BusinessException;
 import com.restaurant.erp.common.exception.ResourceNotFoundException;
 import com.restaurant.erp.menu.entity.MenuItem;
 import com.restaurant.erp.menu.repository.MenuItemRepository;
-import com.restaurant.erp.pos.dto.OrderDto;
 import com.restaurant.erp.pos.dto.request.CreateOrderItemRequest;
 import com.restaurant.erp.pos.dto.response.OrderItemResponse;
 import com.restaurant.erp.pos.entity.Order;
@@ -19,6 +18,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 
+/**
+ * Service quản lý chi tiết các món trong đơn hàng (Order Items),
+ * kiểm soát máy trạng thái vòng đời món (FSM) và phát sự kiện realtime.
+ */
 @Service
 @RequiredArgsConstructor
 public class OrderItemService {
@@ -30,6 +33,14 @@ public class OrderItemService {
     private final OrderItemStatusValidator statusValidator;
     private final ApplicationEventPublisher eventPublisher;
 
+    /**
+     * Thêm món mới vào một đơn hàng đang mở (OPEN) và tính lại tổng tiền đơn hàng.
+     * Phát sự kiện ApplicationEvent cho KDS và WebSocket.
+     *
+     * @param orderId ID đơn hàng cần thêm món
+     * @param itemRequest Dữ liệu món ăn, số lượng, giá và ghi chú đặc biệt
+     * @return OrderItemResponse thông tin món vừa thêm vào đơn
+     */
     @Transactional
     public OrderItemResponse addItemToOrder(Long orderId, CreateOrderItemRequest itemRequest) {
         Order order = orderRepository.findById(orderId)
@@ -61,59 +72,13 @@ public class OrderItemService {
         return mapToItemResponse(saved);
     }
 
-    @Transactional
-    public OrderDto.OrderItemDto addItemToOrder(Long orderId, OrderDto.OrderItemDto itemDto) {
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại"));
-
-        if (order.getStatus() != Order.OrderStatus.OPEN) {
-            throw new BusinessException("Không thể thêm món vào đơn hàng đã đóng hoặc bị hủy");
-        }
-
-        MenuItem menuItem = menuItemRepository.findById(itemDto.getMenuItemId())
-                .orElseThrow(() -> new ResourceNotFoundException("Món ăn không tồn tại"));
-
-        OrderItem item = OrderItem.builder()
-                .order(order)
-                .menuItem(menuItem)
-                .quantity(itemDto.getQuantity())
-                .price(menuItem.getPrice())
-                .note(itemDto.getNote())
-                .status(OrderItem.OrderItemStatus.PENDING)
-                .build();
-
-        OrderItem saved = orderItemRepository.save(item);
-        order.getItems().add(saved);
-        orderService.recalculateOrderTotals(order);
-
-        // Notify events
-        eventPublisher.publishEvent(saved);
-
-        return mapToDto(saved);
-    }
-
-    @Transactional
-    public OrderDto.OrderItemDto updateItemStatus(Long itemId, OrderItem.OrderItemStatus targetStatus) {
-        OrderItem item = orderItemRepository.findById(itemId)
-                .orElseThrow(() -> new ResourceNotFoundException("Món trong đơn hàng không tồn tại"));
-
-        if (!statusValidator.isValidTransition(item.getStatus(), targetStatus)) {
-            throw new BusinessException("Trạng thái chuyển đổi không hợp lệ từ " + item.getStatus() + " sang " + targetStatus);
-        }
-
-        item.setStatus(targetStatus);
-        OrderItem saved = orderItemRepository.save(item);
-
-        if (targetStatus == OrderItem.OrderItemStatus.CANCELLED) {
-            orderService.recalculateOrderTotals(item.getOrder());
-        }
-
-        // Notify events
-        eventPublisher.publishEvent(saved);
-
-        return mapToDto(saved);
-    }
-
+    /**
+     * Cập nhật trạng thái chế biến của món ăn theo quy trình FSM (PENDING -> COOKING -> READY -> SERVED -> CANCELLED).
+     *
+     * @param itemId ID của dòng món ăn trong order
+     * @param targetStatus Trạng thái mục tiêu cần chuyển đổi
+     * @return OrderItemResponse thông tin món ăn sau khi chuyển trạng thái
+     */
     @Transactional
     public OrderItemResponse updateItemStatusResponse(Long itemId, OrderItem.OrderItemStatus targetStatus) {
         OrderItem item = orderItemRepository.findById(itemId)
@@ -135,6 +100,24 @@ public class OrderItemService {
         return mapToItemResponse(saved);
     }
 
+    /**
+     * Cập nhật trạng thái món ăn trong đơn (dùng cho KDS WebSocket và nội bộ).
+     *
+     * @param itemId ID của món ăn trong đơn
+     * @param targetStatus Trạng thái mục tiêu
+     * @return OrderItemResponse thông tin món ăn sau cập nhật
+     */
+    @Transactional
+    public OrderItemResponse updateItemStatus(Long itemId, OrderItem.OrderItemStatus targetStatus) {
+        return updateItemStatusResponse(itemId, targetStatus);
+    }
+
+    /**
+     * Chuyển đổi thực thể OrderItem sang OrderItemResponse DTO để trả về Client.
+     *
+     * @param item Thực thể OrderItem
+     * @return OrderItemResponse DTO
+     */
     public OrderItemResponse mapToItemResponse(OrderItem item) {
         if (item == null) return null;
         BigDecimal price = item.getPrice() != null ? item.getPrice() : BigDecimal.ZERO;
@@ -146,18 +129,6 @@ public class OrderItemService {
                 .quantity(item.getQuantity())
                 .price(price)
                 .subtotal(subtotal)
-                .note(item.getNote())
-                .status(item.getStatus())
-                .build();
-    }
-
-    private OrderDto.OrderItemDto mapToDto(OrderItem item) {
-        return OrderDto.OrderItemDto.builder()
-                .id(item.getId())
-                .menuItemId(item.getMenuItem().getId())
-                .menuItemName(item.getMenuItem().getName())
-                .quantity(item.getQuantity())
-                .price(item.getPrice())
                 .note(item.getNote())
                 .status(item.getStatus())
                 .build();

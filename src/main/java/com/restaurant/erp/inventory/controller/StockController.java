@@ -37,4 +37,9 @@ public class StockController {
         String email = userDetails != null ? userDetails.getUsername() : "system@restaurant.com";
         return ResponseEntity.ok(ApiResponse.success(stockTransactionService.createImport(request, email), "Ghi nhận giao dịch nhập kho thành công"));
     }
+
+    @org.springframework.web.bind.annotation.PutMapping("/transactions/{id}/cancel")
+    public ResponseEntity<ApiResponse<Boolean>> cancelTransaction(@org.springframework.web.bind.annotation.PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(stockTransactionService.cancelTransaction(id), "Hủy phiếu nhập kho thành công"));
+    }
 }

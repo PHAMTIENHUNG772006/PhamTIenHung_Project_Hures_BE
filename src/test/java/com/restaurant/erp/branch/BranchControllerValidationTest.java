@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalTime;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -59,5 +60,16 @@ public class BranchControllerValidationTest {
                 .andExpect(jsonPath("$.data.managerName").exists())
                 .andExpect(jsonPath("$.data.closingTime").exists())
                 .andExpect(jsonPath("$.data.totalTables").exists());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void testSearchBranchesSuccessAndNotFound() throws Exception {
+        // Search non-existing keyword -> should return 404 NOT_FOUND
+        mockMvc.perform(get("/api/branches/search")
+                        .param("keyword", "NON_EXISTING_KEYWORD_XYZ_99999")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false));
     }
 }

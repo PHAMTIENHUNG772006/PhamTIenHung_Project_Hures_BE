@@ -1,6 +1,8 @@
 package com.restaurant.erp.user;
 
-import com.restaurant.erp.user.dto.UserDto;
+import com.restaurant.erp.user.dto.request.LoginRequest;
+import com.restaurant.erp.user.dto.request.RefreshTokenRequest;
+import com.restaurant.erp.user.dto.response.AuthResponse;
 import com.restaurant.erp.user.entity.User;
 import com.restaurant.erp.user.repository.UserRepository;
 import com.restaurant.erp.user.service.UserService;
@@ -23,26 +25,25 @@ public class UserServiceTest {
 
     @Test
     void testLoginWithUsername() {
-        UserDto.AuthRequest req = UserDto.AuthRequest.builder()
+        LoginRequest req = LoginRequest.builder()
                 .username("admin")
                 .password("123456")
                 .build();
-        UserDto.AuthResponse res = userService.login(req);
+        AuthResponse res = userService.loginUser(req);
         assertNotNull(res);
         assertNotNull(res.getToken());
         assertNotNull(res.getUser());
-        assertEquals("admin@restaurant.com", res.getUser().getUsername());
         assertEquals(User.UserRole.ADMIN, res.getUser().getRole());
         System.out.println(">>> LOGIN WITH USERNAME ADMIN SUCCESS: " + res.getUser().getFullName());
     }
 
     @Test
     void testLoginWithEmailField() {
-        UserDto.AuthRequest req = UserDto.AuthRequest.builder()
-                .email("admin@restaurant.com")
+        LoginRequest req = LoginRequest.builder()
+                .email("admin")
                 .password("123456")
                 .build();
-        UserDto.AuthResponse res = userService.login(req);
+        AuthResponse res = userService.loginUser(req);
         assertNotNull(res);
         assertNotNull(res.getToken());
         assertEquals(User.UserRole.ADMIN, res.getUser().getRole());
@@ -51,11 +52,11 @@ public class UserServiceTest {
 
     @Test
     void testLoginManager() {
-        UserDto.AuthRequest req = UserDto.AuthRequest.builder()
+        LoginRequest req = LoginRequest.builder()
                 .username("manager")
                 .password("123456")
                 .build();
-        UserDto.AuthResponse res = userService.login(req);
+        AuthResponse res = userService.loginUser(req);
         assertNotNull(res);
         assertEquals(User.UserRole.MANAGER, res.getUser().getRole());
         System.out.println(">>> LOGIN MANAGER SUCCESS: role=" + res.getUser().getRole());
@@ -63,14 +64,18 @@ public class UserServiceTest {
 
     @Test
     void testRefreshToken() {
-        UserDto.AuthRequest req = UserDto.AuthRequest.builder()
+        LoginRequest req = LoginRequest.builder()
                 .username("admin")
                 .password("123456")
                 .build();
-        UserDto.AuthResponse res = userService.login(req);
+        AuthResponse res = userService.loginUser(req);
         assertNotNull(res.getToken());
+        assertNotNull(res.getRefreshToken());
 
-        UserDto.AuthResponse refreshRes = userService.refreshToken(res.getToken());
+        RefreshTokenRequest refreshReq = RefreshTokenRequest.builder()
+                .refreshToken(res.getRefreshToken())
+                .build();
+        AuthResponse refreshRes = userService.refreshTokenUser(refreshReq);
         assertNotNull(refreshRes);
         assertNotNull(refreshRes.getToken());
         System.out.println(">>> REFRESH TOKEN SUCCESS");

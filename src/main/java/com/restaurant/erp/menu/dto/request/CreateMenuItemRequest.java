@@ -1,5 +1,6 @@
 package com.restaurant.erp.menu.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
@@ -21,9 +22,13 @@ import java.math.BigDecimal;
 @Schema(description = "Yêu cầu thêm mới món ăn vào thực đơn")
 public class CreateMenuItemRequest {
 
-    @Schema(description = "ID danh mục món ăn", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
-    @NotNull(message = "Danh mục món ăn không được để trống")
+    @Schema(description = "ID danh mục món ăn", example = "1")
+    @JsonAlias({"categoryId", "category_id"})
     private Integer categoryId;
+
+    @Schema(description = "Tên danh mục món ăn (nếu không truyền ID)", example = "Món chính")
+    @JsonAlias({"category", "categoryName", "category_name"})
+    private String category;
 
     @Schema(description = "Tên món ăn", example = "Bò bít tết sốt tiêu đen", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotBlank(message = "Tên món ăn không được để trống")
@@ -39,6 +44,7 @@ public class CreateMenuItemRequest {
     private BigDecimal price;
 
     @Schema(description = "URL ảnh món ăn")
+    @JsonAlias({"imageUrl", "image", "image_url"})
     private String imageUrl;
 
     @Schema(description = "Món ăn đang sẵn sàng phục vụ", example = "true")

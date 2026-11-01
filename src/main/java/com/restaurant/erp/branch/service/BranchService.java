@@ -15,36 +15,61 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * Service quản lý các chi nhánh nhà hàng (Branches), giờ hoạt động, địa chỉ, ảnh đại diện và trạng thái hoạt động.
+ */
 @Service
 @RequiredArgsConstructor
 public class BranchService {
 
     private final BranchRepository branchRepository;
 
-    public List<BranchResponse> getAllBranchResponses() {
-        return branchRepository.findAll().stream()
-                .map(this::mapToResponse)
-                .collect(Collectors.toList());
-    }
-
+    /**
+     * Lấy danh sách toàn bộ các chi nhánh trong hệ thống nhà hàng.
+     *
+     * @return List danh sách BranchDto
+     */
     public List<BranchDto> getAllBranches() {
         return branchRepository.findAll().stream()
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
 
-    public BranchResponse getBranchResponseById(Integer id) {
-        Branch branch = branchRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh với ID: " + id));
-        return mapToResponse(branch);
-    }
-
+    /**
+     * Lấy thông tin chi tiết một chi nhánh theo ID.
+     *
+     * @param id ID của chi nhánh
+     * @return BranchDto thông tin chi nhánh
+     */
     public BranchDto getBranchById(Integer id) {
         Branch branch = branchRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh với ID: " + id));
         return mapToDto(branch);
     }
 
+    /**
+     * Tìm kiếm danh sách chi nhánh theo từ khóa (tên hoặc địa chỉ).
+     *
+     * @param keyword Từ khóa tìm kiếm
+     * @return List danh sách BranchResponse khớp với từ khóa
+     */
+    public List<BranchResponse> getBranchByKey(String keyword) {
+        String searchKey = (keyword != null) ? keyword.trim() : null;
+        List<Branch> branches = branchRepository.searchByKeyword(searchKey);
+        if (branches.isEmpty()) {
+            throw new ResourceNotFoundException("Không tìm thấy chi nhánh với từ khóa: " + keyword);
+        }
+        return branches.stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Tạo mới một chi nhánh nhà hàng với mã chi nhánh tự sinh (CN01, CN02...) hoặc theo mã chỉ định.
+     *
+     * @param request Dữ liệu tạo chi nhánh (tên, mã, địa chỉ, SĐT, email, mã số thuế, giờ mở/đóng cửa, ảnh)
+     * @return BranchResponse thông tin chi nhánh vừa tạo
+     */
     @Transactional
     public BranchResponse createBranch(BranchCreateRequest request) {
         String code = request.getCode();
@@ -90,50 +115,13 @@ public class BranchService {
         return mapToResponse(saved, request.getManagerName(), request.getTotalTables());
     }
 
-    @Transactional
-    public BranchDto createBranch(BranchDto dto) {
-        String code = dto.getCode();
-        if (code == null || code.trim().isEmpty()) {
-            long nextNum = branchRepository.count() + 1;
-            String candidate = String.format("CN%02d", nextNum);
-            while (branchRepository.findByCode(candidate).isPresent()) {
-                nextNum++;
-                candidate = String.format("CN%02d", nextNum);
-            }
-            code = candidate;
-        } else {
-            code = code.trim().toUpperCase();
-            if (branchRepository.findByCode(code).isPresent()) {
-                long nextNum = branchRepository.count() + 1;
-                String candidate = String.format("%s_%02d", code, nextNum);
-                while (branchRepository.findByCode(candidate).isPresent()) {
-                    nextNum++;
-                    candidate = String.format("%s_%02d", code, nextNum);
-                }
-                code = candidate;
-            }
-        }
-
-        BranchStatus status = dto.getStatus();
-        if (status == null) {
-            status = (dto.getIsActive() != null && !dto.getIsActive()) ? BranchStatus.INACTIVE : BranchStatus.ACTIVE;
-        }
-
-        Branch branch = Branch.builder()
-                .code(code)
-                .name(dto.getName())
-                .address(dto.getAddress())
-                .phone(dto.getPhone())
-                .email(dto.getEmail())
-                .taxCode(dto.getTaxCode())
-                .openingTime(dto.getOpeningTime())
-                .closingTime(dto.getClosingTime())
-                .image(dto.getImage())
-                .status(status)
-                .build();
-        return mapToDto(branchRepository.save(branch));
-    }
-
+    /**
+     * Cập nhật thông tin chi nhánh theo ID.
+     *
+     * @param id ID chi nhánh cần cập nhật
+     * @param request Dữ liệu cập nhật
+     * @return BranchResponse thông tin chi nhánh sau cập nhật
+     */
     @Transactional
     public BranchResponse updateBranch(Integer id, BranchUpdateRequest request) {
         Branch branch = branchRepository.findById(id)
@@ -160,33 +148,13 @@ public class BranchService {
         return mapToResponse(saved, request.getManagerName(), request.getTotalTables());
     }
 
-    @Transactional
-    public BranchDto updateBranch(Integer id, BranchDto dto) {
-        Branch branch = branchRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh với ID: " + id));
-
-        if (dto.getName() != null) branch.setName(dto.getName());
-        if (dto.getAddress() != null) branch.setAddress(dto.getAddress());
-        if (dto.getPhone() != null) branch.setPhone(dto.getPhone());
-        if (dto.getEmail() != null) branch.setEmail(dto.getEmail());
-        if (dto.getTaxCode() != null) branch.setTaxCode(dto.getTaxCode());
-        if (dto.getOpeningTime() != null) branch.setOpeningTime(dto.getOpeningTime());
-        if (dto.getClosingTime() != null) branch.setClosingTime(dto.getClosingTime());
-        if (dto.getImage() != null) branch.setImage(dto.getImage());
-
-        if (dto.getCode() != null && !dto.getCode().trim().isEmpty()) {
-            branch.setCode(dto.getCode().trim().toUpperCase());
-        }
-
-        if (dto.getStatus() != null) {
-            branch.setStatus(dto.getStatus());
-        } else if (dto.getIsActive() != null) {
-            branch.setStatus(dto.getIsActive() ? BranchStatus.ACTIVE : BranchStatus.INACTIVE);
-        }
-
-        return mapToDto(branchRepository.save(branch));
-    }
-
+    /**
+     * Cập nhật URL ảnh đại diện của chi nhánh (sau khi upload lên Cloudinary).
+     *
+     * @param id ID chi nhánh
+     * @param imageUrl Đường dẫn URL ảnh Cloudinary
+     * @return BranchDto thông tin chi nhánh sau khi cập nhật ảnh
+     */
     @Transactional
     public BranchDto updateBranchImage(Integer id, String imageUrl) {
         Branch branch = branchRepository.findById(id)
@@ -195,6 +163,11 @@ public class BranchService {
         return mapToDto(branchRepository.save(branch));
     }
 
+    /**
+     * Xóa chi nhánh theo ID.
+     *
+     * @param id ID chi nhánh cần xóa
+     */
     @Transactional
     public void deleteBranch(Integer id) {
         Branch branch = branchRepository.findById(id)
@@ -202,28 +175,12 @@ public class BranchService {
         branchRepository.delete(branch);
     }
 
-    public Branch mapToEntity(BranchDto dto) {
-        if (dto == null) return null;
-        BranchStatus status = dto.getStatus();
-        if (status == null && dto.getIsActive() != null) {
-            status = dto.getIsActive() ? BranchStatus.ACTIVE : BranchStatus.INACTIVE;
-        }
-
-        return Branch.builder()
-                .id(dto.getId())
-                .code(dto.getCode())
-                .name(dto.getName())
-                .address(dto.getAddress())
-                .phone(dto.getPhone())
-                .email(dto.getEmail())
-                .taxCode(dto.getTaxCode())
-                .openingTime(dto.getOpeningTime())
-                .closingTime(dto.getClosingTime())
-                .image(dto.getImage())
-                .status(status != null ? status : BranchStatus.ACTIVE)
-                .build();
-    }
-
+    /**
+     * Chuyển đổi thực thể Branch sang BranchDto.
+     *
+     * @param branch Thực thể Branch
+     * @return BranchDto
+     */
     public BranchDto mapToDto(Branch branch) {
         if (branch == null) return null;
         return BranchDto.builder()
@@ -244,10 +201,24 @@ public class BranchService {
                 .build();
     }
 
+    /**
+     * Chuyển đổi thực thể Branch sang BranchResponse DTO (không kèm người quản lý).
+     *
+     * @param branch Thực thể Branch
+     * @return BranchResponse DTO
+     */
     public BranchResponse mapToResponse(Branch branch) {
         return mapToResponse(branch, null, null);
     }
 
+    /**
+     * Chuyển đổi thực thể Branch sang BranchResponse DTO (kèm tên quản lý và số bàn).
+     *
+     * @param branch Thực thể Branch
+     * @param managerName Tên người quản lý chi nhánh
+     * @param totalTables Tổng số bàn ăn
+     * @return BranchResponse DTO
+     */
     public BranchResponse mapToResponse(Branch branch, String managerName, Integer totalTables) {
         if (branch == null) return null;
         return BranchResponse.builder()

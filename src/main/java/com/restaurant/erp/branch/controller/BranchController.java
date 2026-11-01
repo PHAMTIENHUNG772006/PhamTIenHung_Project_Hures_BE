@@ -33,6 +33,13 @@ public class BranchController {
         return ResponseEntity.ok(ApiResponse.success(branchService.getAllBranches()));
     }
 
+    @GetMapping("/search")
+    @Operation(summary = "Tìm kiếm chi nhánh theo từ khóa (tên hoặc địa chỉ)")
+    public ResponseEntity<ApiResponse<List<BranchResponse>>> searchBranches(
+            @RequestParam("keyword") String keyword) {
+        return ResponseEntity.ok(ApiResponse.success(branchService.getBranchByKey(keyword)));
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Get branch details by ID")
     public ResponseEntity<ApiResponse<BranchDto>> getBranchById(@PathVariable Integer id) {

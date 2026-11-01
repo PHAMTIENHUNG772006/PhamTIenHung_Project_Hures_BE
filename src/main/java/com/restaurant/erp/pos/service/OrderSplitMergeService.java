@@ -11,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+/**
+ * Service quản lý nghiệp vụ tách đơn (Split Order) và gộp đơn (Merge Order) giữa các bàn ăn.
+ */
 @Service
 @RequiredArgsConstructor
 public class OrderSplitMergeService {
@@ -19,6 +22,15 @@ public class OrderSplitMergeService {
     private final OrderItemRepository orderItemRepository;
     private final OrderService orderService;
 
+    /**
+     * Tách một số món ăn từ đơn hàng gốc sang một bàn mới / đơn hàng mới.
+     * Tự động tính toán lại tổng tiền cho cả đơn gốc và đơn mới.
+     *
+     * @param originalOrderId ID của đơn hàng gốc
+     * @param orderItemIds Danh sách ID các món cần tách sang bàn mới
+     * @param newTableId ID của bàn ăn mới nhận các món tách
+     * @return Order thực thể đơn hàng mới vừa tạo
+     */
     @Transactional
     public Order splitOrder(long originalOrderId, List<Long> orderItemIds, long newTableId) {
         Order originalOrder = orderRepository.findById(originalOrderId)
@@ -41,13 +53,20 @@ public class OrderSplitMergeService {
         }
         orderItemRepository.saveAll(itemsToMove);
 
-        // Recalculate totals for both orders
+        // Tính lại tổng tiền cho cả 2 đơn
         orderService.recalculateOrderTotals(originalOrder);
         orderService.recalculateOrderTotals(newOrder);
 
         return newOrder;
     }
 
+    /**
+     * Gộp toàn bộ các món từ đơn hàng nguồn vào đơn hàng đích và xóa đơn hàng nguồn.
+     * Tự động cập nhật lại tổng tiền hóa đơn cho đơn hàng đích.
+     *
+     * @param sourceOrderId ID của đơn hàng nguồn cần gộp
+     * @param destinationOrderId ID của đơn hàng đích tiếp nhận toàn bộ món
+     */
     @Transactional
     public void mergeOrders(long sourceOrderId, long destinationOrderId) {
         Order sourceOrder = orderRepository.findById(sourceOrderId)
@@ -61,7 +80,7 @@ public class OrderSplitMergeService {
         }
         orderItemRepository.saveAll(sourceOrderItems);
         
-        // Recalculate totals for destination
+        // Tính lại tổng tiền cho đơn hàng đích
         orderService.recalculateOrderTotals(destinationOrder);
         
         orderRepository.delete(sourceOrder);

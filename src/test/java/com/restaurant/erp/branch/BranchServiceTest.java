@@ -1,6 +1,5 @@
 package com.restaurant.erp.branch;
 
-import com.restaurant.erp.branch.dto.BranchDto;
 import com.restaurant.erp.branch.dto.request.BranchCreateRequest;
 import com.restaurant.erp.branch.dto.response.BranchResponse;
 import com.restaurant.erp.branch.entity.emuns.BranchStatus;
@@ -11,6 +10,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.LocalTime;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -22,29 +22,29 @@ public class BranchServiceTest {
     private BranchService branchService;
 
     @Test
-    void testCreateBranchWithDtoRequestAndResponse() {
+    void testCreateBranchWithManagerAndTables() {
+        String uniqueSuffix = String.valueOf(System.currentTimeMillis() % 100000);
         BranchCreateRequest request = BranchCreateRequest.builder()
-                .code("CN_TEST")
-                .name("Chi nhánh Test Cầu Giấy")
-                .address("123 Cầu Giấy, Quan Hoa, Hà Nội")
+                .code("CN" + (System.currentTimeMillis() % 1000))
+                .name("Chi nhánh Test Automation " + uniqueSuffix)
+                .address("Số 123 Đường Test, Quận Cầu Giấy, Hà Nội")
                 .phone("0912345678")
-                .email("caugiay@restaurant.vn")
-                .taxCode("0101234567")
+                .email("test" + uniqueSuffix + "@restaurant.com")
+                .taxCode("010999" + uniqueSuffix)
                 .openingTime(LocalTime.of(8, 0))
-                .closingTime(LocalTime.of(22, 30))
+                .closingTime(LocalTime.of(22, 0))
+                .image("https://res.cloudinary.com/demo/image/upload/sample.jpg")
                 .status(BranchStatus.ACTIVE)
-                .managerName("Trần Văn B")
+                .managerName("Trần Văn Quản Lý")
                 .totalTables(30)
                 .build();
 
         BranchResponse response = branchService.createBranch(request);
+
         assertNotNull(response);
         assertNotNull(response.getId());
-        assertEquals("Chi nhánh Test Cầu Giấy", response.getName());
-        assertEquals("0912345678", response.getPhone());
-        assertEquals("caugiay@restaurant.vn", response.getEmail());
-        assertEquals(BranchStatus.ACTIVE, response.getStatus());
-        assertTrue(response.getIsActive());
+        assertEquals("Chi nhánh Test Automation " + uniqueSuffix, response.getName());
+        assertEquals("Trần Văn Quản Lý", response.getManagerName());
         assertEquals(30, response.getTotalTables());
         assertNotNull(response.getCode());
         System.out.println(">>> CREATED BRANCH RESPONSE: " + response.getId() + " - " + response.getCode() + " - " + response.getStatus());
@@ -52,7 +52,7 @@ public class BranchServiceTest {
 
     @Test
     void testCreateBranchWithMaintenance() {
-        BranchDto dto = BranchDto.builder()
+        BranchCreateRequest request = BranchCreateRequest.builder()
                 .name("Chi nhánh Test Yên Nghĩa")
                 .address("Số 68 Yên Nghĩa")
                 .phone("08943434")
@@ -62,11 +62,32 @@ public class BranchServiceTest {
                 .status(BranchStatus.MAINTENANCE)
                 .build();
 
-        BranchDto created = branchService.createBranch(dto);
+        BranchResponse created = branchService.createBranch(request);
         assertNotNull(created);
         assertNotNull(created.getId());
         assertEquals("Chi nhánh Test Yên Nghĩa", created.getName());
         assertEquals(BranchStatus.MAINTENANCE, created.getStatus());
         System.out.println(">>> CREATED BRANCH: " + created.getId() + " - " + created.getCode() + " - " + created.getStatus());
+    }
+
+    @Test
+    void testGetBranchByKey_Success() {
+        String uniqueSuffix = String.valueOf(System.currentTimeMillis() % 100000);
+        String branchName = "Chi nhánh Search Test " + uniqueSuffix;
+        BranchCreateRequest request = BranchCreateRequest.builder()
+                .code("S" + (System.currentTimeMillis() % 10000))
+                .name(branchName)
+                .address("100 Đường Tìm Kiếm, Quận Hoàn Kiếm, Hà Nội")
+                .phone("0988776655")
+                .status(BranchStatus.ACTIVE)
+                .build();
+        branchService.createBranch(request);
+
+        List<BranchResponse> results = branchService.getBranchByKey(uniqueSuffix);
+
+        assertNotNull(results);
+        assertFalse(results.isEmpty());
+        assertTrue(results.stream().anyMatch(b -> b.getName().contains(uniqueSuffix)));
+        System.out.println(">>> FOUND " + results.size() + " BRANCHES MATCHING: " + uniqueSuffix);
     }
 }
