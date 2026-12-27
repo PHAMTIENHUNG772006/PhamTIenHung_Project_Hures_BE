@@ -2,7 +2,8 @@ package com.restaurant.erp.pos.service;
 
 import com.restaurant.erp.common.exception.BusinessException;
 import com.restaurant.erp.common.exception.ResourceNotFoundException;
-import com.restaurant.erp.pos.dto.PaymentDto;
+import com.restaurant.erp.pos.dto.request.ProcessPaymentRequest;
+import com.restaurant.erp.pos.dto.response.PaymentResponse;
 import com.restaurant.erp.pos.entity.Order;
 import com.restaurant.erp.pos.entity.Payment;
 import com.restaurant.erp.pos.repository.OrderRepository;
@@ -15,6 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.ZonedDateTime;
 
+/**
+ * Service xử lý thanh toán hóa đơn (Payments) và cập nhật trạng thái bàn ăn sau khi thanh toán.
+ */
 @Service
 @RequiredArgsConstructor
 public class PaymentService {
@@ -23,20 +27,27 @@ public class PaymentService {
     private final OrderRepository orderRepository;
     private final TableRepository tableRepository;
 
+    /**
+     * Xử lý thanh toán đơn hàng (Tiền mặt, Thẻ tín dụng, Chuyển khoản QR...),
+     * chuyển trạng thái đơn sang PAID và cập nhật bàn ăn sang trạng thái cần dọn dẹp (NEEDS_CLEANING).
+     *
+     * @param request Dữ liệu thanh toán gồm orderId, số tiền (amount), phương thức (method) và mã đối soát
+     * @return PaymentResponse thông tin hóa đơn thanh toán
+     */
     @Transactional
-    public PaymentDto processPayment(PaymentDto dto) {
-        Order order = orderRepository.findById(dto.getOrderId())
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+    public PaymentResponse processPayment(ProcessPaymentRequest request) {
+        Order order = orderRepository.findById(request.getOrderId())
+                .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại: " + request.getOrderId()));
 
         if (order.getStatus() == Order.OrderStatus.PAID) {
-            throw new BusinessException("Order is already paid");
+            throw new BusinessException("Đơn hàng này đã được thanh toán trước đó");
         }
 
         Payment payment = Payment.builder()
                 .order(order)
-                .amount(dto.getAmount())
-                .method(dto.getMethod())
-                .transactionReference(dto.getTransactionReference())
+                .amount(request.getAmount())
+                .method(request.getMethod())
+                .transactionReference(request.getTransactionReference())
                 .paidAt(ZonedDateTime.now())
                 .build();
 
@@ -52,13 +63,20 @@ public class PaymentService {
             });
         }
 
-        return mapToDto(saved);
+        return mapToPaymentResponse(saved);
     }
 
-    private PaymentDto mapToDto(Payment payment) {
-        return PaymentDto.builder()
+    /**
+     * Chuyển đổi thực thể Payment sang PaymentResponse DTO để trả về Client.
+     *
+     * @param payment Thực thể Payment
+     * @return PaymentResponse DTO
+     */
+    public PaymentResponse mapToPaymentResponse(Payment payment) {
+        if (payment == null) return null;
+        return PaymentResponse.builder()
                 .id(payment.getId())
-                .orderId(payment.getOrder().getId())
+                .orderId(payment.getOrder() != null ? payment.getOrder().getId() : null)
                 .amount(payment.getAmount())
                 .method(payment.getMethod())
                 .transactionReference(payment.getTransactionReference())

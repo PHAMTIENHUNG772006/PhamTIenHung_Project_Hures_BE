@@ -44,8 +44,13 @@ public class SecurityConfig {
             .exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/auth/**").permitAll()
-                .requestMatchers("/ws/kds/**").permitAll()
+                .requestMatchers("/api/auth/**", "/api/users/login", "/api/users/register", "/api/users/logout").permitAll()
+                .requestMatchers("/api/branches/**").permitAll()
+                .requestMatchers("/api/upload/**").permitAll()
+                .requestMatchers("/api/tables/**").permitAll()
+                .requestMatchers("/api/menu/**").permitAll()
+                .requestMatchers("/api/bookings/**").permitAll()
+                .requestMatchers("/ws/kds/**", "/api/v1/kds/orders/active", "/api/kds/orders/active").permitAll()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-resources/**").permitAll()
                 .anyRequest().authenticated()
             )
@@ -78,8 +83,8 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOriginPatterns(Collections.singletonList("*"));
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
-        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Branch-Id"));
-        configuration.setExposedHeaders(Collections.singletonList("X-Branch-Id"));
+        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Branch-Id", "Idempotency-Key", "X-Idempotency-Key"));
+        configuration.setExposedHeaders(Arrays.asList("X-Branch-Id", "Set-Cookie"));
         configuration.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);

@@ -5,7 +5,9 @@ import com.restaurant.erp.branch.repository.BranchRepository;
 import com.restaurant.erp.common.context.BranchContext;
 import com.restaurant.erp.common.exception.BusinessException;
 import com.restaurant.erp.common.exception.ResourceNotFoundException;
-import com.restaurant.erp.reservation.dto.BookingDto;
+import com.restaurant.erp.reservation.dto.request.CreateBookingRequest;
+import com.restaurant.erp.reservation.dto.request.UpdateBookingRequest;
+import com.restaurant.erp.reservation.dto.response.BookingResponse;
 import com.restaurant.erp.reservation.entity.Booking;
 import com.restaurant.erp.reservation.repository.BookingRepository;
 import com.restaurant.erp.table.entity.DiningTable;
@@ -20,6 +22,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * Service quản lý lịch đặt bàn (Reservations/Bookings) của khách hàng,
+ * tích hợp khóa phân tán Redis (Distributed Locking) tránh xung đột bàn.
+ */
 @Service
 @RequiredArgsConstructor
 public class BookingService {
@@ -30,63 +36,118 @@ public class BookingService {
     private final UserRepository userRepository;
     private final TableLockService tableLockService;
 
+    /**
+     * Lấy ID chi nhánh hiện tại từ Context.
+     *
+     * @return Integer ID chi nhánh hoạt động
+     */
     private Integer getActiveBranchId() {
         Integer branchId = BranchContext.getCurrentBranchId();
         if (branchId == null) {
-            throw new RuntimeException("Branch context is not set");
+            return branchRepository.findAll().stream().findFirst().map(Branch::getId).orElse(1);
         }
         return branchId;
     }
 
-    public List<BookingDto> getBookings() {
+    /**
+     * Lấy toàn bộ danh sách lịch đặt bàn tại chi nhánh hiện tại.
+     *
+     * @return List danh sách BookingResponse
+     */
+    public List<BookingResponse> getBookingResponses() {
         return bookingRepository.findByBranchId(getActiveBranchId()).stream()
-                .map(this::mapToDto)
+                .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Tra cứu lịch sử đặt bàn của khách hàng theo số điện thoại (sắp xếp giảm dần theo thời gian).
+     *
+     * @param phone Số điện thoại khách hàng
+     * @return List danh sách BookingResponse
+     */
+    public List<BookingResponse> getBookingsByPhone(String phone) {
+        if (phone == null || phone.trim().isEmpty()) {
+            return List.of();
+        }
+        return bookingRepository.findByCustomerPhoneOrderByBookingTimeDesc(phone.trim()).stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Tạo yêu cầu đặt bàn mới cho khách hàng với cơ chế khóa phân tán Redis chống Overbooking.
+     *
+     * @param request Dữ liệu đặt bàn (tên, SĐT, giờ đến, số lượng khách, tiền cọc, ghi chú)
+     * @return BookingResponse thông tin đặt bàn đã tạo
+     */
     @Transactional
-    public BookingDto createBooking(BookingDto dto) {
-        Integer branchId = getActiveBranchId();
+    public BookingResponse createBooking(CreateBookingRequest request) {
+        Integer branchId = request.getBranchId() != null ? request.getBranchId() : getActiveBranchId();
         
-        String bookingDateStr = dto.getBookingTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-        boolean locked = tableLockService.lockTable(dto.getTableId(), bookingDateStr, 5, 10);
-        if (!locked) {
-            throw new BusinessException("Table is currently locked. Another reservation might be in progress.");
+        Branch branch = branchRepository.findById(branchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Chi nhánh không tồn tại"));
+
+        DiningTable table = null;
+        String bookingDateStr = request.getBookingTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+        boolean tableLocked = false;
+
+        if (request.getTableId() != null) {
+            boolean locked = tableLockService.lockTable(request.getTableId(), bookingDateStr, 5, 10);
+            if (!locked) {
+                throw new BusinessException("Bàn ăn hiện đang có người thao tác hoặc đang bị khóa. Vui lòng thử lại sau.");
+            }
+            tableLocked = true;
+            try {
+                table = tableRepository.findById(request.getTableId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Bàn ăn không tồn tại"));
+            } catch (Exception ex) {
+                if (tableLocked) {
+                    tableLockService.unlockTable(request.getTableId(), bookingDateStr);
+                }
+                throw ex;
+            }
         }
 
         try {
-            Branch branch = branchRepository.findById(branchId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Branch not found"));
-            DiningTable table = tableRepository.findById(dto.getTableId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Table not found"));
             User customer = null;
-            if (dto.getCustomerId() != null) {
-                customer = userRepository.findById(dto.getCustomerId()).orElse(null);
+            if (request.getCustomerId() != null) {
+                customer = userRepository.findById(request.getCustomerId()).orElse(null);
             }
 
             Booking booking = Booking.builder()
                     .branch(branch)
                     .table(table)
                     .customer(customer)
-                    .customerName(dto.getCustomerName())
-                    .customerPhone(dto.getCustomerPhone())
-                    .bookingTime(dto.getBookingTime())
-                    .partySize(dto.getPartySize())
-                    .depositAmount(dto.getDepositAmount())
+                    .customerName(request.getCustomerName().trim())
+                    .customerPhone(request.getCustomerPhone().trim())
+                    .bookingTime(request.getBookingTime())
+                    .partySize(request.getPartySize())
+                    .depositAmount(request.getDepositAmount())
                     .status(Booking.BookingStatus.PENDING)
-                    .specialRequest(dto.getSpecialRequest())
+                    .specialRequest(request.getSpecialRequest())
                     .build();
 
-            return mapToDto(bookingRepository.save(booking));
+            return mapToResponse(bookingRepository.save(booking));
         } finally {
-            tableLockService.unlockTable(dto.getTableId(), bookingDateStr);
+            if (tableLocked && request.getTableId() != null) {
+                tableLockService.unlockTable(request.getTableId(), bookingDateStr);
+            }
         }
     }
 
+    /**
+     * Cập nhật trạng thái đặt bàn (CONFIRMED, SEATED, COMPLETED, CANCELLED).
+     * Tự động đồng bộ cập nhật trạng thái bàn ăn (OCCUPIED khi SEATED, AVAILABLE khi CANCELLED).
+     *
+     * @param id ID của bản ghi đặt bàn
+     * @param status Trạng thái mới
+     * @return BookingResponse thông tin sau cập nhật
+     */
     @Transactional
-    public BookingDto updateStatus(Long id, Booking.BookingStatus status) {
+    public BookingResponse updateBookingStatus(Long id, Booking.BookingStatus status) {
         Booking booking = bookingRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông tin đặt bàn với ID: " + id));
         booking.setStatus(status);
         
         if (status == Booking.BookingStatus.SEATED && booking.getTable() != null) {
@@ -97,12 +158,18 @@ public class BookingService {
             tableRepository.save(booking.getTable());
         }
         
-        return mapToDto(bookingRepository.save(booking));
+        return mapToResponse(bookingRepository.save(booking));
     }
 
-    private BookingDto mapToDto(Booking booking) {
+    /**
+     * Chuyển đổi thực thể Booking sang BookingResponse DTO để trả về Client.
+     *
+     * @param booking Thực thể Booking
+     * @return BookingResponse DTO
+     */
+    public BookingResponse mapToResponse(Booking booking) {
         if (booking == null) return null;
-        return BookingDto.builder()
+        return BookingResponse.builder()
                 .id(booking.getId())
                 .branchId(booking.getBranch().getId())
                 .customerId(booking.getCustomer() != null ? booking.getCustomer().getId() : null)
@@ -115,6 +182,7 @@ public class BookingService {
                 .depositAmount(booking.getDepositAmount())
                 .status(booking.getStatus())
                 .specialRequest(booking.getSpecialRequest())
+                .createdAt(booking.getCreatedAt())
                 .build();
     }
 }

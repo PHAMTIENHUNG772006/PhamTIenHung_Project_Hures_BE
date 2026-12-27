@@ -18,6 +18,6 @@ public class AuthenticationEntryPointHandler implements AuthenticationEntryPoint
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
-        response.getWriter().write("{\"success\":false,\"message\":\"Unauthorized access: " + authException.getMessage() + "\",\"data\":null}");
+        response.getWriter().write("{\"success\":false,\"message\":\"Yêu cầu chưa được xác thực hoặc không hợp lệ: " + authException.getMessage() + "\",\"data\":null}");
     }
 }
