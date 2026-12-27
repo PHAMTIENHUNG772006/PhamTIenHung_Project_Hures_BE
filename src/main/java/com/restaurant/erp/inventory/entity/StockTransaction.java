@@ -12,7 +12,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import com.restaurant.erp.common.entity.BaseEntity;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -26,7 +25,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class StockTransaction extends BaseEntity {
+public class StockTransaction {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -61,10 +60,6 @@ public class StockTransaction extends BaseEntity {
         IMPORT,
         EXPORT_ORDER,
         EXPORT_WASTE,
-        ADJUSTMENT,
-        DAILY_ISSUE,
-        DAILY_RETURN,
-        WASTE_DISCREPANCY,
-        CENTRAL_KITCHEN_TRANSFER
+        ADJUSTMENT
     }
 }

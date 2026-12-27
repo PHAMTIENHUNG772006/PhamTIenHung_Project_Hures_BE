@@ -13,12 +13,12 @@ public class KdsEventPublisher {
     private final SimpMessagingTemplate messagingTemplate;
 
     public void publishItemStatus(Long orderItemId, String status) {
-        log.info("Đang gửi thông báo WebSocket cho món ăn {} trạng thái {}", orderItemId, status);
+        log.info("Sending WebSocket notification for item {} status {}", orderItemId, status);
         messagingTemplate.convertAndSend("/topic/kds/status", "{\"orderItemId\":" + orderItemId + ",\"status\":\"" + status + "\"}");
     }
 
     public void publishNewTicket(Long orderId) {
-        log.info("Đang gửi thông báo WebSocket cho vé đơn hàng mới {}", orderId);
+        log.info("Sending WebSocket notification for new order ticket {}", orderId);
         messagingTemplate.convertAndSend("/topic/kds/tickets", "{\"orderId\":" + orderId + ",\"action\":\"NEW\"}");
     }
 }

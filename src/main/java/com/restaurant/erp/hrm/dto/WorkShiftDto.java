@@ -9,6 +9,7 @@ import lombok.Setter;
 
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -18,7 +19,7 @@ import java.time.ZonedDateTime;
 public class WorkShiftDto {
     private Long id;
     private Integer branchId;
-    private Long userId;
+    private UUID userId;
     private String userFullName;
     private LocalDate shiftDate;
     private ZonedDateTime scheduledStart;
