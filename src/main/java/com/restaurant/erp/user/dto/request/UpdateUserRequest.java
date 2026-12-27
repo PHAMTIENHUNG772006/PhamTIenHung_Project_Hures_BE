@@ -28,14 +28,14 @@ public class UpdateUserRequest {
     private String fullName;
 
     @Schema(description = "Số điện thoại", example = "0912345678")
-    @Pattern(regexp = "^(0|\\+84)[0-9]{9,10}$", message = "Số điện thoại không đúng định dạng")
+    @Pattern(regexp = "^$|^(0|\\+84)[0-9]{9,10}$", message = "Số điện thoại không đúng định dạng")
     private String phoneNumber;
 
     @Schema(description = "Vai trò người dùng trong hệ thống", example = "CASHIER")
     private UserRole role;
 
     @Schema(description = "Mã PIN thao tác POS", example = "1234")
-    @Pattern(regexp = "^[0-9]{4,6}$", message = "Mã PIN phải từ 4 đến 6 chữ số")
+    @Pattern(regexp = "^$|^[0-9]{4,6}$", message = "Mã PIN phải từ 4 đến 6 chữ số")
     private String pinCode;
 
     @Schema(description = "Trạng thái hoạt động", example = "true")

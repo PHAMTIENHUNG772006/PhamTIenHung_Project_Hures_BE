@@ -6,6 +6,7 @@ import com.restaurant.erp.common.exception.BusinessException;
 import com.restaurant.erp.common.exception.ResourceNotFoundException;
 import com.restaurant.erp.security.CustomUserDetailsService;
 import com.restaurant.erp.security.jwt.JwtProvider;
+import com.restaurant.erp.user.dto.request.CreateUserRequest;
 import com.restaurant.erp.user.dto.request.LoginRequest;
 import com.restaurant.erp.user.dto.request.RefreshTokenRequest;
 import com.restaurant.erp.user.dto.request.RegisterRequest;
@@ -23,7 +24,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.ZonedDateTime;
+import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -33,6 +38,15 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class UserService {
+
+    // Restrict admin user creation/updates to internal ERP roles aligned with the 3-FE architecture
+    private static final Set<User.UserRole> MANAGED_ROLES = EnumSet.of(
+            User.UserRole.ADMIN,
+            User.UserRole.MANAGER,
+            User.UserRole.CASHIER,
+            User.UserRole.WAITER,
+            User.UserRole.CHEF
+    );
 
     private final UserRepository userRepository;
     private final BranchRepository branchRepository;
@@ -140,13 +154,72 @@ public class UserService {
         return mapToResponse(userRepository.save(user));
     }
 
-    /**
-     * Lấy toàn bộ danh sách người dùng trong hệ thống (nhân sự, thu ngân, quản lý, đầu bếp...).
-     *
-     * @return List danh sách UserResponse
-     */
+    public List<User.UserRole> getManagedRoles() {
+        return List.of(
+                User.UserRole.ADMIN,
+                User.UserRole.MANAGER,
+                User.UserRole.CASHIER,
+                User.UserRole.WAITER,
+                User.UserRole.CHEF
+        );
+    }
+
+    @Transactional
+    public UserResponse createManagedUser(CreateUserRequest request) {
+        String normalizedUsername = request.getUsername().trim();
+        if (userRepository.findByUsernameOrEmail(normalizedUsername).isPresent()) {
+            throw new BusinessException("Tên đăng nhập đã tồn tại: " + normalizedUsername);
+        }
+
+        validateManagedRole(request.getRole());
+
+        Branch branch = resolveBranch(request.getBranchId(), request.getRole());
+        boolean activeFlag = request.getIsActive() == null || request.getIsActive();
+        String phone = normalizeNullable(request.getPhoneNumber());
+        String pin = normalizeNullable(request.getPinCode());
+
+        User user = User.builder()
+                .branch(branch)
+                .fullName(request.getFullName().trim())
+                .username(normalizedUsername)
+                .password(passwordEncoder.encode(request.getPassword()))
+                .phoneNumber(phone)
+                .role(request.getRole())
+                .pinCode(pin)
+                .isActive(activeFlag)
+                .status(activeFlag ? "ACTIVE" : "INACTIVE")
+                .createdAt(ZonedDateTime.now())
+                .updatedAt(ZonedDateTime.now())
+                .build();
+
+        return mapToResponse(userRepository.save(user));
+    }
+
     public List<UserResponse> getAllUserResponses() {
+        return getAllUserResponses(null, null, null, null);
+    }
+
+    public List<UserResponse> getAllUserResponses(
+            String keyword,
+            User.UserRole role,
+            Integer branchId,
+            Boolean isActive) {
+        String loweredKeyword = keyword != null ? keyword.trim().toLowerCase(Locale.ROOT) : "";
+
         return userRepository.findAll().stream()
+                .filter(u -> role == null || u.getRole() == role)
+                .filter(u -> branchId == null || (u.getBranch() != null && branchId.equals(u.getBranch().getId())))
+                .filter(u -> isActive == null || isActive.equals(u.getIsActive()))
+                .filter(u -> {
+                    if (loweredKeyword.isEmpty()) return true;
+                    String fullName = u.getFullName() != null ? u.getFullName().toLowerCase(Locale.ROOT) : "";
+                    String username = u.getUsername() != null ? u.getUsername().toLowerCase(Locale.ROOT) : "";
+                    String phone = u.getPhoneNumber() != null ? u.getPhoneNumber().toLowerCase(Locale.ROOT) : "";
+                    return fullName.contains(loweredKeyword)
+                            || username.contains(loweredKeyword)
+                            || phone.contains(loweredKeyword);
+                })
+                .sorted(Comparator.comparing(User::getId, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
@@ -175,31 +248,40 @@ public class UserService {
         return mapToResponse(user);
     }
 
-    /**
-     * Cập nhật thông tin hồ sơ người dùng (họ tên, số điện thoại, mã PIN, vai trò, trạng thái hoạt động).
-     *
-     * @param id ID người dùng cần cập nhật
-     * @param request Dữ liệu cập nhật
-     * @return UserResponse thông tin người dùng sau cập nhật
-     */
     @Transactional
     public UserResponse updateUser(Long id, UpdateUserRequest request) {
+        return updateUser(id, request, null);
+    }
+
+    @Transactional
+    public UserResponse updateUser(Long id, UpdateUserRequest request, String actingUsername) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với ID: " + id));
 
-        user.setFullName(request.getFullName().trim());
-        if (request.getPhoneNumber() != null) {
-            user.setPhoneNumber(request.getPhoneNumber().trim());
-        }
-        if (request.getPinCode() != null) {
-            user.setPinCode(request.getPinCode().trim());
-        }
+        boolean isSelf = actingUsername != null && actingUsername.equalsIgnoreCase(user.getUsername());
+
         if (request.getRole() != null) {
+            validateManagedRole(request.getRole());
+            if (isSelf && request.getRole() != User.UserRole.ADMIN) {
+                throw new BusinessException("Không thể tự hạ quyền tài khoản Quản trị viên đang đăng nhập");
+            }
             user.setRole(request.getRole());
         }
+
         if (request.getIsActive() != null) {
+            if (isSelf && Boolean.FALSE.equals(request.getIsActive())) {
+                throw new BusinessException("Không thể tự khóa tài khoản đang đăng nhập");
+            }
             user.setIsActive(request.getIsActive());
             user.setStatus(request.getIsActive() ? "ACTIVE" : "INACTIVE");
+        }
+
+        user.setFullName(request.getFullName().trim());
+        if (request.getPhoneNumber() != null) {
+            user.setPhoneNumber(normalizeNullable(request.getPhoneNumber()));
+        }
+        if (request.getPinCode() != null) {
+            user.setPinCode(normalizeNullable(request.getPinCode()));
         }
         user.setUpdatedAt(ZonedDateTime.now());
 
@@ -210,6 +292,55 @@ public class UserService {
         }
 
         return mapToResponse(userRepository.save(user));
+    }
+
+    @Transactional
+    public UserResponse updateUserStatus(Long id, Boolean isActive, String actingUsername) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với ID: " + id));
+
+        boolean isSelf = actingUsername != null && actingUsername.equalsIgnoreCase(user.getUsername());
+        if (isSelf && Boolean.FALSE.equals(isActive)) {
+            throw new BusinessException("Không thể tự khóa tài khoản đang đăng nhập");
+        }
+
+        user.setIsActive(isActive);
+        user.setStatus(Boolean.TRUE.equals(isActive) ? "ACTIVE" : "INACTIVE");
+        user.setUpdatedAt(ZonedDateTime.now());
+        return mapToResponse(userRepository.save(user));
+    }
+
+    @Transactional
+    public void resetPassword(Long id, String newPassword) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với ID: " + id));
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        user.setUpdatedAt(ZonedDateTime.now());
+        userRepository.save(user);
+    }
+
+    private void validateManagedRole(User.UserRole role) {
+        if (role == null || !MANAGED_ROLES.contains(role)) {
+            throw new BusinessException("Vai trò không nằm trong danh sách quản lý nội bộ: " + role);
+        }
+    }
+
+    private Branch resolveBranch(Integer branchId, User.UserRole role) {
+        if (branchId != null) {
+            return branchRepository.findById(branchId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chi nhánh với ID: " + branchId));
+        }
+        if (role != User.UserRole.ADMIN) {
+            throw new BusinessException("Vui lòng chọn chi nhánh trực thuộc cho vai trò " + role.name());
+        }
+        return null;
+    }
+
+    private String normalizeNullable(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     /**
