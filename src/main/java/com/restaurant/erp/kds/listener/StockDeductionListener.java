@@ -22,12 +22,12 @@ public class StockDeductionListener {
     @EventListener
     public void handleOrderItemStatusUpdate(OrderItem orderItem) {
         if (orderItem.getStatus() == OrderItem.OrderItemStatus.READY) {
-            log.info("Món ăn OrderItem {} đã SẴN SÀNG (READY). Đang quét kiểm tra các giao dịch xuất âm kho...", orderItem.getId());
+            log.info("OrderItem {} status is READY. Scanning for negative stock transactions...", orderItem.getId());
             List<StockTransaction> txs = stockTransactionRepository.findByReferenceOrderId(orderItem.getOrder().getId());
             for (StockTransaction tx : txs) {
                 String searchStr = "Order Item #" + orderItem.getId();
                 if (tx.getNote() != null && tx.getNote().contains(searchStr) && tx.getNote().contains("[CẢNH BÁO ÂM KHO]")) {
-                    log.warn("CẢNH BÁO THIẾU HỤT TỒN KHO: {}", tx.getNote());
+                    log.warn("INSUFFICIENT STOCK WARNING: {}", tx.getNote());
                     kdsEventPublisher.publishItemStatus(orderItem.getId(), "READY_WARNING_INSUFFICIENT_STOCK");
                 }
             }

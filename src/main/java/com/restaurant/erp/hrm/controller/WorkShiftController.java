@@ -1,8 +1,7 @@
 package com.restaurant.erp.hrm.controller;
 
 import com.restaurant.erp.common.response.ApiResponse;
-import com.restaurant.erp.hrm.dto.request.ScheduleShiftRequest;
-import com.restaurant.erp.hrm.dto.response.WorkShiftResponse;
+import com.restaurant.erp.hrm.dto.WorkShiftDto;
 import com.restaurant.erp.hrm.service.CheckInService;
 import com.restaurant.erp.hrm.service.ShiftSchedulingService;
 import jakarta.validation.Valid;
@@ -18,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/hrm/shifts")
@@ -28,25 +28,25 @@ public class WorkShiftController {
     private final CheckInService checkInService;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<WorkShiftResponse>>> getShiftsForDate(
+    public ResponseEntity<ApiResponse<List<WorkShiftDto>>> getShiftsForDate(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return ResponseEntity.ok(ApiResponse.success(shiftSchedulingService.getShiftResponsesForDate(date)));
+        return ResponseEntity.ok(ApiResponse.success(shiftSchedulingService.getShiftsForDate(date)));
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<WorkShiftResponse>> scheduleShift(@Valid @RequestBody ScheduleShiftRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(shiftSchedulingService.scheduleShift(request), "Xếp lịch ca làm việc thành công"));
+    public ResponseEntity<ApiResponse<WorkShiftDto>> scheduleShift(@Valid @RequestBody WorkShiftDto dto) {
+        return ResponseEntity.ok(ApiResponse.success(shiftSchedulingService.scheduleShift(dto), "Shift scheduled successfully"));
     }
 
     @PostMapping("/check-in")
-    public ResponseEntity<ApiResponse<WorkShiftResponse>> checkIn(
-        @RequestParam Long userId,
-        @RequestParam(defaultValue = "FACE_ID") String method) {
-        return ResponseEntity.ok(ApiResponse.success(checkInService.checkInResponse(userId, method), "Điểm danh vào ca thành công"));
+    public ResponseEntity<ApiResponse<WorkShiftDto>> checkIn(
+            @RequestParam UUID userId,
+            @RequestParam(defaultValue = "FACE_ID") String method) {
+        return ResponseEntity.ok(ApiResponse.success(checkInService.checkIn(userId, method), "Checked in successfully"));
     }
 
     @PostMapping("/check-out")
-    public ResponseEntity<ApiResponse<WorkShiftResponse>> checkOut(@RequestParam Long userId) {
-        return ResponseEntity.ok(ApiResponse.success(checkInService.checkOutResponse(userId), "Điểm danh ra ca thành công"));
+    public ResponseEntity<ApiResponse<WorkShiftDto>> checkOut(@RequestParam UUID userId) {
+        return ResponseEntity.ok(ApiResponse.success(checkInService.checkOut(userId), "Checked out successfully"));
     }
 }

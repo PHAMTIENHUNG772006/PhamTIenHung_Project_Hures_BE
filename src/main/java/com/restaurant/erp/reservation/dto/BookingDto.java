@@ -9,6 +9,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.ZonedDateTime;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -18,7 +19,7 @@ import java.time.ZonedDateTime;
 public class BookingDto {
     private Long id;
     private Integer branchId;
-    private Long customerId;
+    private UUID customerId;
     private Integer tableId;
     private String tableNumber;
     private String customerName;

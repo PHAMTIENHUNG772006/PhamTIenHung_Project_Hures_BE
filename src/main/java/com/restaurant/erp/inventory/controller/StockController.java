@@ -2,8 +2,6 @@ package com.restaurant.erp.inventory.controller;
 
 import com.restaurant.erp.common.response.ApiResponse;
 import com.restaurant.erp.inventory.dto.IngredientDto;
-import com.restaurant.erp.inventory.dto.request.CreateStockTransactionRequest;
-import com.restaurant.erp.inventory.dto.response.StockTransactionResponse;
 import com.restaurant.erp.inventory.service.StockTransactionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -26,20 +24,15 @@ public class StockController {
     private final StockTransactionService stockTransactionService;
 
     @GetMapping("/transactions")
-    public ResponseEntity<ApiResponse<List<StockTransactionResponse>>> getTransactions() {
-        return ResponseEntity.ok(ApiResponse.success(stockTransactionService.getStockTransactionResponses()));
+    public ResponseEntity<ApiResponse<List<IngredientDto.StockTransactionDto>>> getTransactions() {
+        return ResponseEntity.ok(ApiResponse.success(stockTransactionService.getTransactions()));
     }
 
     @PostMapping("/import")
-    public ResponseEntity<ApiResponse<StockTransactionResponse>> createImport(
-            @Valid @RequestBody CreateStockTransactionRequest request,
+    public ResponseEntity<ApiResponse<IngredientDto.StockTransactionDto>> createImport(
+            @Valid @RequestBody IngredientDto.StockTransactionDto dto,
             @AuthenticationPrincipal UserDetails userDetails) {
         String email = userDetails != null ? userDetails.getUsername() : "system@restaurant.com";
-        return ResponseEntity.ok(ApiResponse.success(stockTransactionService.createImport(request, email), "Ghi nhận giao dịch nhập kho thành công"));
-    }
-
-    @org.springframework.web.bind.annotation.PutMapping("/transactions/{id}/cancel")
-    public ResponseEntity<ApiResponse<Boolean>> cancelTransaction(@org.springframework.web.bind.annotation.PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.success(stockTransactionService.cancelTransaction(id), "Hủy phiếu nhập kho thành công"));
+        return ResponseEntity.ok(ApiResponse.success(stockTransactionService.createImport(dto, email), "Import transaction recorded successfully"));
     }
 }
